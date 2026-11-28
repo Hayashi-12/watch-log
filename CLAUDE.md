@@ -28,7 +28,7 @@ React 19 / React Router 7 / Recharts 3 / Vite 8 / ESLint 10（すべて JavaScri
 ```
 src/
 ├── main.jsx                 # エントリーポイント
-├── App.jsx                  # ルーティング・ヘッダー。検索状態をここで保持（リフトアップ）
+├── App.jsx                  # ルーティング・ヘッダー。検索状態をここで保持（リフトアップ）。StatsPage は React.lazy で遅延読み込み
 ├── App.css                  # アプリ全体のスタイル（CSS変数でテーマ定義）
 ├── api/
 │   └── tmdb.js              # TMDB API 通信（APIキーは環境変数から）
@@ -76,7 +76,6 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 
 ## 把握している課題（アップデート候補）
 
-- ビルド時に「500 kB を超えるチャンクがある」警告（主に Recharts）。StatsPage を `React.lazy` で遅延読み込みすれば解消できる。
 - テスト未導入。
 
 ## README

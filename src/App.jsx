@@ -10,15 +10,23 @@
 // SearchPage に渡す（props）ことで、
 // ページを移動しても検索結果が残るようにします。
 // これを「状態のリフトアップ」と呼びます。
+//
+// 【解説】React.lazy によるコード分割
+// 統計ページで使うグラフライブラリ（Recharts）はサイズが大きいため、
+// 最初にまとめて読み込むとアプリの起動が遅くなります。
+// lazy() で読み込んだコンポーネントは、そのページを開いたときに
+// 初めてダウンロードされます。
+// 読み込み中は <Suspense> の fallback（ローディング表示）が出ます。
 // ============================================
 
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
 
 import SearchPage from './components/SearchPage';
 import MyListPage from './components/MyListPage';
 import DetailPage from './components/DetailPage';
-import StatsPage from './components/StatsPage';
+const StatsPage = lazy(() => import('./components/StatsPage'));
+// ↑ 統計ページは開いたときに読み込む（コード分割）
 import './App.css';
 
 function App() {
@@ -57,7 +65,16 @@ function App() {
           } />
           <Route path="/mylist" element={<MyListPage />} />
           <Route path="/detail/:type/:id" element={<DetailPage />} />
-          <Route path="/stats" element={<StatsPage />} />
+          <Route path="/stats" element={
+            <Suspense fallback={
+              <div className="loading">
+                <div className="loading-spinner"></div>
+                <p>読み込み中...</p>
+              </div>
+            }>
+              <StatsPage />
+            </Suspense>
+          } />
         </Routes>
       </main>
     </BrowserRouter>
