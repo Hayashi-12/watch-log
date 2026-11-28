@@ -1,6 +1,11 @@
 # 🎬 WatchLog
 
-映画の視聴記録＆レビュー管理アプリ
+映画・TVドラマの視聴記録＆レビュー管理アプリ
+
+[![CI](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Vitest](https://img.shields.io/badge/tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)
 
 🔗 **Demo**：https://hayashi-12.github.io/watch-log/
 
@@ -8,24 +13,18 @@
 
 ## 📸 アプリ画面
 
-### 検索画面
-![検索画面](images/search.png)
-
-### 作品詳細・レビュー
-![詳細画面](images/detail.png)
-
-### マイリスト
-![マイリスト](images/mylist.png)
-
-### 視聴統計
-![統計画面](images/stats.png)
+| 検索 | 作品詳細・レビュー |
+|---|---|
+| ![検索画面](images/search.png) | ![詳細画面](images/detail.png) |
+| **マイリスト** | **視聴統計** |
+| ![マイリスト](images/mylist.png) | ![統計画面](images/stats.png) |
 
 ---
 
 ## 🎬 概要
 
-「WatchLog」は、観た映画を記録し、評価・感想・タグをつけて管理できるWebアプリです。
-TMDB APIから映画情報をリアルタイムに取得し、ポスター画像やあらすじを表示。自分だけの視聴ログを作成できます。
+「WatchLog」は、観た映画やドラマを記録し、評価・感想・タグをつけて管理できるWebアプリです。
+TMDB API から作品情報をリアルタイムに取得し、ポスター画像やあらすじを表示。自分だけの視聴ログを作成できます。
 
 ---
 
@@ -35,51 +34,110 @@ Netflixで映画を観ることが趣味ですが、「あの映画面白かっ�
 
 1作目のポートフォリオ「6th Man」をVanilla JavaScriptで開発した経験を活かし、2作目ではReact + 外部API連携に挑戦。技術的なステップアップと、自分が本当に使いたいアプリの開発を両立しました。
 
+さらに公開から約半年後、自分のコードを見直して**不具合の修正・設計の改善・テストとCIの導入**を行いました（→ [改善の記録](#-改善の記録v11)）。
+
 ---
 
 ## ✨ 主な機能
 
-### 作品検索
-TMDB APIに映画タイトルを送信し、ポスター画像・あらすじ・公開年・評価をリアルタイムに取得して表示します。
+### 🔍 作品検索
+タイトルを入力すると、TMDB API から映画とTVドラマをまとめて検索し、ポスター・公開年・評価を一覧表示します。詳細ページから戻っても検索結果は保持されます。
 
-### 作品詳細・レビュー
-作品ごとに5段階の星評価、感想テキスト、自由なタグ（「泣ける」「一気見した」など）を記録できます。あとから編集・削除も可能です（CRUD操作）。
+### 📝 作品詳細・レビュー
+作品ごとに「観た」「観たい」の記録、5段階の星評価、感想テキスト、自由なタグ（「泣ける」「一気見した」など）を保存できます。あとから編集・削除も可能です（CRUD操作）。
 
-### マイリスト
+### 📋 マイリスト
 「観た」「観たい」の2つのタブで記録を管理。保存日が新しい順に並び、タップすると詳細ページに遷移します。
 
-### 視聴統計ダッシュボード
-記録が溜まると自動集計され、ジャンル別の視聴数を円グラフ、評価分布を棒グラフで可視化します。
+### 📊 視聴統計ダッシュボード
+視聴作品数・平均評価・レビュー数を集計し、ジャンル別の視聴数を円グラフ、評価分布を棒グラフで可視化します。
 
 ---
 
 ## 🛠 使用技術
 
-| 技術 | 用途 |
-|---|---|
-| React | コンポーネントベースのUI構築 |
-| React Router | 検索 → 詳細 → マイリストのページ遷移（SPA） |
-| TMDB API | 映画情報のリアルタイム取得（fetch + async/await） |
-| Recharts | ジャンル別円グラフ・評価分布棒グラフの描画 |
-| LocalStorage | 視聴記録・レビューのデータ永続化（JSON形式） |
-| Vite | 高速な開発サーバーとビルドツール |
-| GitHub Pages | アプリのホスティング・公開 |
+| 分類 | 技術 | 用途 |
+|---|---|---|
+| フロントエンド | React 19 | コンポーネントベースのUI構築 |
+| | React Router 7 | 検索 → 詳細 → マイリストのページ遷移（SPA） |
+| | Recharts | 円グラフ・棒グラフの描画 |
+| データ | TMDB API | 映画・ドラマ情報の取得（fetch + async/await） |
+| | LocalStorage | 視聴記録・レビューの保存（JSON形式） |
+| テスト | Vitest / React Testing Library | ロジック・画面操作の自動テスト |
+| 開発環境 | Vite 8 / ESLint | 開発サーバー・ビルド・静的解析 |
+| CI / 公開 | GitHub Actions / GitHub Pages | push ごとの自動チェック・アプリの公開 |
 
 ---
 
 ## 💡 工夫した点
 
+### 役割ごとに分けた設計
+画面（`components/`）、API通信（`api/tmdb.js`）、データ保存（`utils/storage.js`）を分離しました。画面のコンポーネントは「何を表示するか」に集中でき、APIキーの変更や保存形式の変更も1か所の修正で済みます。
+
 ### 外部APIとの非同期通信
-TMDB APIからのデータ取得にasync/awaitを使用し、ローディング表示やエラーハンドリングを実装。通信中はスピナーを表示し、ユーザーに待機状態を伝えるUI設計にしました。
+async/await でデータを取得し、通信中はスピナーを表示。`response.ok` でHTTPエラーも検知し、作品が取得できない場合はメッセージを表示します。作品を素早く切り替えたときに古い通信結果で画面が上書きされないよう、`useEffect` のクリーンアップで対策しています。
 
-### コンポーネント分割による設計
-SearchPage・DetailPage・MyListPage・StatsPageの4つのページコンポーネントに分離。1作目の6th Manでは1ファイルに全コードを書いていましたが、Reactのコンポーネント設計を学び、保守性と再利用性を意識した構成に進化させました。
+### 状態のリフトアップ
+検索キーワードと結果を親コンポーネント（`App.jsx`）で管理し、詳細ページから戻っても検索結果が消えないようにしました。
 
-### CRUD操作の実装
-視聴記録の作成・読み取り・更新・削除をLocalStorageで実装。同じ作品の記録は上書き、不要な記録は削除できる設計にし、実務で頻出するデータ操作のパターンを経験しました。
+### 表示速度への配慮
+サイズの大きいグラフライブラリを使う統計ページは `React.lazy` で必要なときだけ読み込むようにし、初回に読み込む JavaScript を **約60%削減**（595 kB → 243 kB）しました。
 
-### アプリのデザイン統一
-保存完了時のトースト通知、ページ遷移時のフェードインアニメーション、スクロール位置のリセットなど、細部のUXを丁寧に仕上げました。
+### 細部のUX
+保存完了時のトースト通知、ページ遷移時のフェードインアニメーション、データが無いときの案内表示など、使っていて迷わないUIを意識しました。
+
+---
+
+## 🔧 改善の記録（v1.1）
+
+公開から約半年後（2026年11月）、自分のコードを読み直して以下の改善を行いました。
+
+| 種類 | 内容 |
+|---|---|
+| 🐛 不具合修正 | 映画とTVドラマでIDが同じ場合に、記録が混ざって上書きされる問題を修正 |
+| 🐛 不具合修正 | GitHub Pages で詳細ページなどを再読み込みすると 404 になる問題を修正 |
+| 🐛 不具合修正 | 作品を切り替えたときにデータが正しく読み込み直されない問題を修正（`useEffect` の依存配列） |
+| ♻️ リファクタリング | 3ファイルに重複していた API キー・通信処理を共通モジュールに集約し、キーを環境変数へ移動 |
+| ♻️ リファクタリング | LocalStorage の読み書きを共通化し、壊れたデータでもアプリが落ちないように |
+| ⚡ パフォーマンス | 統計ページの遅延読み込みで初回読み込みサイズを削減 |
+| ✅ 品質 | ESLint のエラー・警告（計5件）を0件に。テスト25件と GitHub Actions による CI を導入 |
+
+### 特に学びが大きかった不具合：映画とドラマのID重複
+
+TMDB では映画とTVドラマのIDが**別々に採番**されているため、同じIDの映画とドラマが存在します。当初は保存データを `id` だけで照合していたため、ある映画を記録すると、同じIDのドラマの記録が上書きされてしまう状態でした。
+
+```js
+// 修正前：id だけで照合
+saved.find((m) => String(m.id) === String(id));
+
+// 修正後：id と media_type（movie / tv）の組で照合
+export function isSameItem(item, id, type) {
+  return String(item.id) === String(id) && (item.media_type || 'movie') === type;
+}
+```
+
+TVドラマに対応する前に保存されたデータには `media_type` が無いため、それらは「映画」とみなすことで**既存ユーザーのデータを壊さずに**修正しました。
+あわせてこの不具合を再現するテストを書き、修正前のコードではテストが失敗することを確認した上で、再発を防げるようにしています。
+
+---
+
+## ✅ テスト
+
+Vitest と React Testing Library で、ロジックと画面操作の両方をテストしています。API通信はモック（偽物）に差し替え、ネットワークに依存せず実行できます。
+
+| テスト対象 | 主な確認内容 |
+|---|---|
+| `utils/storage` | 保存・読み込み、壊れたデータへの対応、映画/ドラマの照合 |
+| `api/tmdb` | 検索結果の絞り込み、リクエストURL、HTTPエラー時の例外 |
+| `MyListPage` | 件数表示、新しい順の並び替え、タブ切り替え |
+| `DetailPage` | 「観た」の保存、星評価・感想の保存、ID重複時に記録が混ざらないこと |
+
+```bash
+npm test            # テストを実行
+npm run test:watch  # ファイル変更を監視して自動実行
+```
+
+GitHub Actions により、`main` への push とプルリクエストのたびに **lint → テスト → ビルド** が自動で実行されます。
 
 ---
 
@@ -87,32 +145,70 @@ SearchPage・DetailPage・MyListPage・StatsPageの4つのページコンポー�
 
 ```
 watch-log/
+├── .github/workflows/ci.yml   # CI（lint・テスト・ビルド）
 ├── src/
-│   ├── App.jsx              # ルーティングとレイアウト
-│   ├── App.css              # 全体のスタイル
-│   ├── main.jsx             # エントリーポイント
-│   └── components/
-│       ├── SearchPage.jsx   # 作品検索（API通信）
-│       ├── DetailPage.jsx   # 作品詳細・レビュー（CRUD）
-│       ├── MyListPage.jsx   # マイリスト（タブ切替）
-│       └── StatsPage.jsx    # 統計ダッシュボード（グラフ）
+│   ├── App.jsx                # ルーティングとレイアウト
+│   ├── App.css                # 全体のスタイル
+│   ├── main.jsx               # エントリーポイント
+│   ├── api/
+│   │   └── tmdb.js            # TMDB API 通信
+│   ├── utils/
+│   │   └── storage.js         # LocalStorage の読み書き・作品の照合
+│   ├── components/
+│   │   ├── SearchPage.jsx     # 作品検索
+│   │   ├── DetailPage.jsx     # 作品詳細・レビュー（CRUD）
+│   │   ├── MyListPage.jsx     # マイリスト（タブ切替）
+│   │   └── StatsPage.jsx      # 統計ダッシュボード（グラフ）
+│   └── test/
+│       └── setup.js           # テストの共通設定
+├── .env.example               # 環境変数のサンプル
 ├── index.html
 ├── vite.config.js
 └── package.json
 ```
 
+※ テストファイル（`*.test.js` / `*.test.jsx`）は、対象ファイルと同じフォルダに置いています。
+
 ---
 
 ## 🚀 ローカルでの実行方法
+
+### 1. インストール
 
 ```bash
 git clone https://github.com/Hayashi-12/watch-log.git
 cd watch-log
 npm install
+```
+
+### 2. TMDB API キーの設定
+
+[TMDB](https://www.themoviedb.org/) でアカウントを作成し、[API設定ページ](https://www.themoviedb.org/settings/api)で API キー（v3）を取得します。
+`.env.example` をコピーして `.env.local` を作り、キーを書き込んでください。
+
+```bash
+cp .env.example .env.local
+```
+
+```
+VITE_TMDB_API_KEY=取得したAPIキー
+```
+
+### 3. 起動
+
+```bash
 npm run dev
 ```
 
 ブラウザで `http://localhost:5173/watch-log/` を開くとアプリが起動します。
+
+| コマンド | 内容 |
+|---|---|
+| `npm run dev` | 開発サーバーを起動 |
+| `npm test` | テストを実行 |
+| `npm run lint` | ESLint で静的解析 |
+| `npm run build` | 本番用にビルド |
+| `npm run deploy` | GitHub Pages に公開 |
 
 ---
 
@@ -120,10 +216,19 @@ npm run dev
 
 | | 1作目：6th Man | 2作目：WatchLog |
 |---|---|---|
-| 構成 | Vanilla JS（1ファイル） | React（コンポーネント分割） |
+| 構成 | Vanilla JS（1ファイル） | React（画面・API・データ層に分割） |
 | データ | 自前で定義 | 外部API（TMDB） |
 | 画面遷移 | JSで表示切替 | React Router（SPA） |
 | グラフ | Chart.js | Recharts |
-| 公開 | GitHub Pages（静的） | GitHub Pages（ビルド＋デプロイ） |
+| テスト | なし | Vitest + React Testing Library（25件） |
+| 公開 | GitHub Pages（静的） | GitHub Pages（ビルド＋デプロイ）＋ GitHub Actions で CI |
 
 1作目でHTML/CSS/JavaScriptの基礎を固め、2作目でReact・外部API連携・コンポーネント設計に挑戦しました。
+さらに2作目を公開後に見直すことで、「作って終わり」ではなく**不具合を見つけて直し、テストで品質を守る**という開発の流れを経験しました。
+
+---
+
+## 🙏 クレジット
+
+作品データ・画像は [TMDB（The Movie Database）](https://www.themoviedb.org/) の API を利用しています。
+This product uses the TMDB API but is not endorsed or certified by TMDB.
