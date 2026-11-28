@@ -6,30 +6,39 @@
 // 「観た」と「観たい」をタブで切り替えます。
 // ============================================
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IMG_URL_SMALL as IMG_URL } from '../api/tmdb';
+import { loadItems } from '../utils/storage';
 
 function MyListPage() {
   const [tab, setTab] = useState('watched'); // 'watched' or 'watchlist'
-  const [movies, setMovies] = useState([]);
   const navigate = useNavigate();
 
   // ------------------------------------------
-  // 【解説】useEffect の依存配列が [tab] なので、
-  // タブを切り替えるたびにデータを再読み込みします。
+  // 【解説】useState の「遅延初期化」
+  //
+  // useState(() => loadItems()) のように関数を渡すと、
+  // 最初の表示のときだけ LocalStorage を読み込みます。
+  // （useState(loadItems()) と書くと、再描画のたびに読み込まれてしまう）
+  //
+  // 以前は useEffect の中で読み込んで setState していましたが、
+  // それだと「空の画面 → データありの画面」と2回描画されます。
   // ------------------------------------------
-  useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
-    const filtered = saved.filter((m) => m.status === tab);
+  const [allItems] = useState(() => loadItems());
 
-    // 保存日が新しい順にソート
-    filtered.sort((a, b) => {
-      return new Date(b.savedAt) - new Date(a.savedAt);
-    });
+  // ------------------------------------------
+  // 【解説】state から計算できる値は state にしない
+  //
+  // 表示するタブの作品や件数は allItems と tab から計算できるので、
+  // 別の state として持たずに、描画のたびに計算します。
+  // ------------------------------------------
+  const watchedCount = allItems.filter((m) => m.status === 'watched').length;
+  const watchlistCount = allItems.filter((m) => m.status === 'watchlist').length;
 
-    setMovies(filtered);
-  }, [tab]);
+  const movies = allItems
+    .filter((m) => m.status === tab)
+    .sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt)); // 保存日が新しい順
 
   // 星を文字列で生成
   function starsText(rating) {
@@ -50,13 +59,13 @@ function MyListPage() {
           className={`tab-btn ${tab === 'watched' ? 'active' : ''}`}
           onClick={() => setTab('watched')}
         >
-          👁 観た（{JSON.parse(localStorage.getItem('watchlog_movies') || '[]').filter(m => m.status === 'watched').length}）
+          👁 観た（{watchedCount}）
         </button>
         <button
           className={`tab-btn ${tab === 'watchlist' ? 'active' : ''}`}
           onClick={() => setTab('watchlist')}
         >
-          + 観たい（{JSON.parse(localStorage.getItem('watchlog_movies') || '[]').filter(m => m.status === 'watchlist').length}）
+          + 観たい（{watchlistCount}）
         </button>
       </div>
 

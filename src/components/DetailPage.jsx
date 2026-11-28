@@ -11,6 +11,7 @@ import { useParams } from 'react-router-dom';
 // ↑ useParams: URLの :type と :id 部分を取得するフック
 //   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
 import { fetchDetail, IMG_URL } from '../api/tmdb';
+import { loadItems, saveItems } from '../utils/storage';
 
 // ------------------------------------------
 // 【解説】作品の照合は「id + media_type」で行う
@@ -31,7 +32,7 @@ function isSameItem(m, id, type) {
 
 // LocalStorageから、この作品の保存済みデータを探す（なければundefined）
 function findSavedItem(id, type) {
-  const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
+  const saved = loadItems();
   return saved.find((m) => isSameItem(m, id, type));
 }
 
@@ -107,7 +108,7 @@ function DetailPage() {
   function saveMovie(newStatus, newRating, newReview, newTags) {
     if (!movie) return;
 
-    const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
+    const saved = loadItems();
     // 既存データを探す
     const index = saved.findIndex((m) => isSameItem(m, id, type));
 
@@ -133,7 +134,7 @@ function DetailPage() {
       saved.push(movieData); // 新規追加
     }
 
-    localStorage.setItem('watchlog_movies', JSON.stringify(saved));
+    saveItems(saved);
   }
 
   // 「観た」ボタン
@@ -160,9 +161,9 @@ function DetailPage() {
 
   // 記録を削除
   function removeMovie() {
-    const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
+    const saved = loadItems();
     const filtered = saved.filter((m) => !isSameItem(m, id, type));
-    localStorage.setItem('watchlog_movies', JSON.stringify(filtered));
+    saveItems(filtered);
     setRating(0);
     setReview('');
     setTags([]);

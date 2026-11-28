@@ -7,25 +7,21 @@
 // <BarChart>, <PieChart> などをJSXで並べるだけ。
 // ============================================
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
   PieChart, Pie, Cell,
   ResponsiveContainer
 } from 'recharts';
 // ↑ Rechartsのコンポーネントを必要な分だけインポート
+import { loadItems } from '../utils/storage';
 
 // 円グラフ用の色
 const COLORS = ['#E50914', '#F5C518', '#3FB950', '#1F6FEB', '#A371F7', '#F778BA', '#FFA657', '#79C0FF'];
 
 function StatsPage() {
-  const [movies, setMovies] = useState([]);
-
-  useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
-    const watched = saved.filter((m) => m.status === 'watched');
-    setMovies(watched);
-  }, []);
+  // 「観た」作品だけを最初の表示時に読み込む（useState の遅延初期化）
+  const [movies] = useState(() => loadItems().filter((m) => m.status === 'watched'));
 
   // ------------------------------------------
   // 統計データの計算

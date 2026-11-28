@@ -12,8 +12,8 @@ TMDB API で作品を検索し、評価・感想・タグを LocalStorage に保
 npm install
 cp .env.example .env.local   # 初回のみ。VITE_TMDB_API_KEY に TMDB のキーを書く
 npm run dev      # http://localhost:5173/watch-log/
-npm run build    # dist/ に出力
-npm run lint     # ESLint
+npm run build    # dist/ に出力（postbuild で 404.html も生成）
+npm run lint     # ESLint（エラー0件を維持する）
 npm run deploy   # build → gh-pages ブランチへ公開（GitHub Pages）
 ```
 
@@ -32,6 +32,8 @@ src/
 ├── App.css                  # アプリ全体のスタイル（CSS変数でテーマ定義）
 ├── api/
 │   └── tmdb.js              # TMDB API 通信（APIキーは環境変数から）
+├── utils/
+│   └── storage.js           # LocalStorage の読み書き（loadItems / saveItems）
 └── components/
     ├── SearchPage.jsx       # TMDB /search/multi で検索（movie と tv のみ表示）
     ├── DetailPage.jsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
@@ -43,10 +45,11 @@ src/
 `/` 検索 ・ `/mylist` マイリスト ・ `/detail/:type/:id`（type は `movie` | `tv`）・ `/stats` 統計
 
 `vite.config.js` の `base: '/watch-log/'` と `basename` は GitHub Pages のパスに合わせているので、変更する場合は両方そろえること。
+GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/index.html` を `dist/404.html` にコピーしている（`package.json` の `postbuild`）。
 
 ## データ
 
-- LocalStorage キー: `watchlog_movies`（作品オブジェクトの配列、JSON）
+- LocalStorage キー: `watchlog_movies`（作品オブジェクトの配列、JSON）。読み書きは必ず `src/utils/storage.js` 経由で行う。
 - 1件の形:
   ```js
   { id, media_type, title, poster_path, release_date, vote_average,
@@ -68,14 +71,13 @@ src/
 
 - 各ファイル先頭とコード中に、学習用の日本語「【解説】」コメントがある。既存のスタイルに合わせ、コメントは日本語で書く。
 - 関数コンポーネント + Hooks。状態管理ライブラリは使っていない。
+- 初期データの読み込みは `useState(() => loadItems())`（遅延初期化）で行い、effect 内で同期的に setState しない。state から計算できる値は state にしない。
 - スタイルは `App.css` のクラスを使う。一部インラインスタイルあり。
 
 ## 把握している課題（アップデート候補）
 
-- **lint エラー（既存）**: MyListPage / StatsPage で「effect 内で同期的に setState」のエラー（計2件）。
-- **GitHub Pages の SPA リロード問題**: `404.html` のフォールバックが無いため、`/detail/...` などを直接開く／リロードすると 404 になる可能性あり。
-- **未使用ファイル**: `src/index.css`（どこからも import されていない）、`src/assets/` の Vite テンプレート素材。
-- `MyListPage` のタブ件数表示でレンダーごとに LocalStorage を読み直している。
+- ビルド時に「500 kB を超えるチャンクがある」警告（主に Recharts）。StatsPage を `React.lazy` で遅延読み込みすれば解消できる。
+- テスト未導入。
 
 ## README
 
