@@ -1,18 +1,25 @@
 // ============================================
 // MyListPage.jsx - マイリスト（視聴記録一覧）
 //
-// 【解説】props を使わないシンプルなコンポーネント。
+// 【解説】
 // LocalStorage からデータを読み込んで一覧表示します。
-// 「観た」と「観たい」をタブで切り替えます。
+// 「観た」と「観たい」をタブで切り替え、
+// 並び替え・種類（映画/ドラマ）・タグで絞り込めます。
 // ============================================
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IMG_URL_SMALL as IMG_URL } from '../api/tmdb';
-import { loadItems } from '../utils/storage';
+import { loadItems, saveItems } from '../utils/storage';
+import { SORT_OPTIONS, TYPE_OPTIONS, sortItems, filterItems, collectTags } from '../utils/listOptions';
+import BackupSection from './BackupSection';
 
 function MyListPage() {
   const [tab, setTab] = useState('watched'); // 'watched' or 'watchlist'
+  const [sortKey, setSortKey] = useState('savedAt'); // 並び替え
+  const [mediaType, setMediaType] = useState('all'); // 種類の絞り込み
+  const [tagFilter, setTagFilter] = useState(null); // タグの絞り込み（null = なし）
+  const [toast, setToast] = useState(null); // { text, type }
   const navigate = useNavigate();
 
   // ------------------------------------------
@@ -25,20 +32,45 @@ function MyListPage() {
   // 以前は useEffect の中で読み込んで setState していましたが、
   // それだと「空の画面 → データありの画面」と2回描画されます。
   // ------------------------------------------
-  const [allItems] = useState(() => loadItems());
+  const [allItems, setAllItems] = useState(() => loadItems());
 
   // ------------------------------------------
   // 【解説】state から計算できる値は state にしない
   //
-  // 表示するタブの作品や件数は allItems と tab から計算できるので、
+  // 表示する作品・件数・タグの一覧は、allItems と各条件から計算できるので、
   // 別の state として持たずに、描画のたびに計算します。
   // ------------------------------------------
   const watchedCount = allItems.filter((m) => m.status === 'watched').length;
   const watchlistCount = allItems.filter((m) => m.status === 'watchlist').length;
 
-  const movies = allItems
-    .filter((m) => m.status === tab)
-    .sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt)); // 保存日が新しい順
+  const tabItems = allItems.filter((m) => m.status === tab);
+  const tags = collectTags(tabItems);
+  const movies = sortItems(filterItems(tabItems, { mediaType, tag: tagFilter }), sortKey);
+  const isFiltered = mediaType !== 'all' || tagFilter !== null;
+
+  // タブを切り替えたら、タブごとに違うタグの絞り込みは解除する
+  function changeTab(nextTab) {
+    setTab(nextTab);
+    setTagFilter(null);
+  }
+
+  function resetFilters() {
+    setMediaType('all');
+    setTagFilter(null);
+  }
+
+  // バックアップの読み込みで記録が変わったとき
+  function handleImport(items) {
+    saveItems(items);
+    setAllItems(items);
+    resetFilters();
+  }
+
+  // トースト通知（3秒後に自動で消える）
+  function showMessage(text, type = 'success') {
+    setToast({ text, type });
+    setTimeout(() => setToast(null), 3000);
+  }
 
   // 星を文字列で生成
   function starsText(rating) {
@@ -57,20 +89,86 @@ function MyListPage() {
       <div className="tabs">
         <button
           className={`tab-btn ${tab === 'watched' ? 'active' : ''}`}
-          onClick={() => setTab('watched')}
+          onClick={() => changeTab('watched')}
         >
           👁 観た（{watchedCount}）
         </button>
         <button
           className={`tab-btn ${tab === 'watchlist' ? 'active' : ''}`}
-          onClick={() => setTab('watchlist')}
+          onClick={() => changeTab('watchlist')}
         >
           + 観たい（{watchlistCount}）
         </button>
       </div>
 
+      {/* 並び替え・絞り込み（作品があるときだけ表示） */}
+      {tabItems.length > 0 && (
+        <div className="list-toolbar">
+          <div className="list-toolbar-row">
+            <div className="segmented" role="group" aria-label="種類で絞り込み">
+              {TYPE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  className={`segmented-btn ${mediaType === option.value ? 'active' : ''}`}
+                  aria-pressed={mediaType === option.value}
+                  onClick={() => setMediaType(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            <label className="sort-select">
+              <span>並び替え</span>
+              <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {/* タグで絞り込み（もう一度押すと解除） */}
+          {tags.length > 0 && (
+            <div className="tag-filter" role="group" aria-label="タグで絞り込み">
+              {tags.map((tag) => (
+                <button
+                  key={tag}
+                  className={`tag-filter-btn ${tagFilter === tag ? 'active' : ''}`}
+                  aria-pressed={tagFilter === tag}
+                  onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {isFiltered && (
+            <div className="list-result">
+              {movies.length}件 / {tabItems.length}件
+              <button className="btn-link" onClick={resetFilters}>
+                絞り込みを解除
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 一覧 */}
-      {movies.length === 0 ? (
+      {tabItems.length > 0 && movies.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">🔎</div>
+          <h3>条件に合う作品がありません</h3>
+          <p>
+            <button className="btn-link" onClick={resetFilters}>
+              絞り込みを解除
+            </button>
+          </p>
+        </div>
+      ) : movies.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">
             {tab === 'watched' ? '🎬' : '📝'}
@@ -135,6 +233,11 @@ function MyListPage() {
           ))}
         </div>
       )}
+
+      <BackupSection items={allItems} onImport={handleImport} onMessage={showMessage} />
+
+      {/* トースト通知 */}
+      {toast && <div className={`toast ${toast.type === 'error' ? 'toast-error' : ''}`}>{toast.text}</div>}
     </div>
   );
 }

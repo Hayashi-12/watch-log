@@ -36,11 +36,14 @@ src/
 ├── api/
 │   └── tmdb.js              # TMDB API 通信（APIキーは環境変数から）
 ├── utils/
-│   └── storage.js           # LocalStorage の読み書き・作品の照合（loadItems / saveItems / isSameItem / findSavedItem）
+│   ├── storage.js           # LocalStorage の読み書き・作品の照合（loadItems / saveItems / isSameItem / findSavedItem）
+│   ├── listOptions.js       # マイリストの並び替え・絞り込み（sortItems / filterItems / collectTags）
+│   └── backup.js            # バックアップ JSON の作成・検証・統合（createBackup / parseBackup / mergeItems）
 └── components/
     ├── SearchPage.jsx       # TMDB /search/multi で検索（movie と tv のみ表示）
     ├── DetailPage.jsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
-    ├── MyListPage.jsx       # 「観た」「観たい」タブ。保存日の新しい順
+    ├── MyListPage.jsx       # 「観た」「観たい」タブ。並び替え・種類/タグでの絞り込み
+    ├── BackupSection.jsx    # マイリスト下部のバックアップ（書き出し・読み込み）
     └── StatsPage.jsx        # ジャンル別円グラフ・評価分布棒グラフ（Recharts）
 ```
 
@@ -62,6 +65,7 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
     savedAt: ISO文字列 }
   ```
 - 作品は `id` + `media_type` の組で照合する（TMDB は movie と tv で ID が別採番）。`media_type` が無い古いデータは `'movie'` とみなす。
+- バックアップの読み込みでは `parseBackup` で1件ずつ検証・補完してから保存する（不正なデータは保存しない）。
 - 既存ユーザーのデータが LocalStorage に残っているため、形を変えるときは古いデータでも壊れないようにする（後方互換 or 移行処理）。
 
 ## 外部API
@@ -74,6 +78,7 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 
 - 各ファイル先頭とコード中に、学習用の日本語「【解説】」コメントがある。既存のスタイルに合わせ、コメントは日本語で書く。
 - 関数コンポーネント + Hooks。状態管理ライブラリは使っていない。
+- データの加工（並び替え・絞り込み・検証など）は `utils/` の純粋な関数に書き、コンポーネントは表示と操作に集中させる。
 - 画面遷移は `useNavigate` を使う（`window.history.back()` は使わない）。「戻る」は `location.key === 'default'`（アプリ内で最初のページ）なら `'/'` へ移動する。
 - 初期データの読み込みは `useState(() => loadItems())`（遅延初期化）で行い、effect 内で同期的に setState しない。state から計算できる値は state にしない。
 - スタイルは `App.css` のクラスを使う。一部インラインスタイルあり。
