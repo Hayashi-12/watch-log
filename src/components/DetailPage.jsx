@@ -65,10 +65,24 @@ function DetailPage() {
     loadSavedData();
   }, [id]);
 
+  // ------------------------------------------
+  // 【解説】作品の照合は「id + media_type」で行う
+  //
+  // TMDB では映画とTVドラマのIDが別々に採番されているため、
+  // 同じ id（例: 1399）の映画とドラマが存在しえます。
+  // id だけで探すと別作品の記録を上書きしてしまうので、
+  // media_type もあわせて比較します。
+  // ※TV対応前に保存した古いデータには media_type が無いため、
+  //   その場合は 'movie' とみなします。
+  // ------------------------------------------
+  function isSameItem(m) {
+    return String(m.id) === String(id) && (m.media_type || 'movie') === type;
+  }
+
   // LocalStorageから保存済みデータを読み込む
   function loadSavedData() {
     const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
-    const found = saved.find((m) => String(m.id) === String(id));
+    const found = saved.find(isSameItem);
     // ↑ find: 条件に合う最初の要素を返す（なければundefined）
 
     if (found) {
@@ -90,7 +104,7 @@ function DetailPage() {
 
     const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
     // 既存データを探す
-    const index = saved.findIndex((m) => String(m.id) === String(id));
+    const index = saved.findIndex(isSameItem);
 
     const movieData = {
       id: movie.id,
@@ -142,7 +156,7 @@ function DetailPage() {
   // 記録を削除
   function removeMovie() {
     const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
-    const filtered = saved.filter((m) => String(m.id) !== String(id));
+    const filtered = saved.filter((m) => !isSameItem(m));
     localStorage.setItem('watchlog_movies', JSON.stringify(filtered));
     setRating(0);
     setReview('');

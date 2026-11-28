@@ -82,7 +82,7 @@ function MyListPage() {
         <div>
           {movies.map((movie) => (
             <div
-              key={movie.id}
+              key={`${movie.media_type || 'movie'}-${movie.id}`}
               className="mylist-card"
               onClick={() => navigate(`/detail/${movie.media_type || 'movie'}/${movie.id}`)}
             >
