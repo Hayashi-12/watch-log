@@ -7,18 +7,40 @@
 // ============================================
 
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-// ↑ useParams: URLの :id 部分を取得するフック
-//   例: /detail/550 → useParams() → { id: '550' }
+import { useParams } from 'react-router-dom';
+// ↑ useParams: URLの :type と :id 部分を取得するフック
+//   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
 
 const API_KEY = 'e82f51095289d9792d8eb38e378c888f';
 const BASE_URL = 'https://api.themoviedb.org/3';
 const IMG_URL = 'https://image.tmdb.org/t/p/w300';
 
+// ------------------------------------------
+// 【解説】作品の照合は「id + media_type」で行う
+//
+// TMDB では映画とTVドラマのIDが別々に採番されているため、
+// 同じ id（例: 1399）の映画とドラマが存在しえます。
+// id だけで探すと別作品の記録を上書きしてしまうので、
+// media_type もあわせて比較します。
+// ※TV対応前に保存した古いデータには media_type が無いため、
+//   その場合は 'movie' とみなします。
+//
+// コンポーネントの外に置いた「純粋な関数」（引数だけで結果が決まる）
+// なので、useEffect の中から呼んでも依存配列に入れる必要がありません。
+// ------------------------------------------
+function isSameItem(m, id, type) {
+  return String(m.id) === String(id) && (m.media_type || 'movie') === type;
+}
+
+// LocalStorageから、この作品の保存済みデータを探す（なければundefined）
+function findSavedItem(id, type) {
+  const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
+  return saved.find((m) => isSameItem(m, id, type));
+}
+
 function DetailPage() {
   const { type, id } = useParams();
   // ↑ type: 'movie' or 'tv'、id: 作品ID
-  const navigate = useNavigate();
 
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,64 +61,52 @@ function DetailPage() {
   // useEffect(関数, [依存配列]);
   //
   // 依存配列の値が変わるたびに関数が実行される。
-  // [id] なので、idが変わる（=別の作品を開く）たびに
+  // [id, type] なので、別の作品を開くたびに
   // APIから作品情報を取得します。
+  // （id が同じでも movie ↔ tv が変われば別作品なので type も必要）
   //
   // 6th Man では「ボタンを押した時」に関数を呼びましたが、
   // useEffect は「画面が表示された時」に自動で実行されます。
+  //
+  // 【解説】ignore フラグ（古いレスポンス対策）
+  // 作品を素早く切り替えると、前の作品の通信が後から返ってきて
+  // 表示が古い作品で上書きされることがあります。
+  // クリーンアップ関数（return の中）で ignore = true にしておき、
+  // 古い通信の結果は画面に反映しないようにしています。
   // ------------------------------------------
   useEffect(() => {
+    let ignore = false;
+
     async function fetchMovie() {
       setLoading(true);
+
+      // LocalStorageから保存済みのレビューを復元
+      const found = findSavedItem(id, type);
+      setRating(found?.rating || 0);
+      setReview(found?.review || '');
+      setTags(found?.tags || []);
+      setStatus(found?.status || null);
+      // ↑ ?. (オプショナルチェーン): found が undefined でもエラーにならない
+
       try {
         const response = await fetch(
           `${BASE_URL}/${type}/${id}?api_key=${API_KEY}&language=ja-JP`
         );
         // ↑ type が 'movie' なら /movie/123、'tv' なら /tv/456 になる
         const data = await response.json();
-        setMovie(data);
+        if (!ignore) setMovie(data);
       } catch (error) {
         console.error('取得エラー:', error);
       }
-      setLoading(false);
+      if (!ignore) setLoading(false);
     }
 
     fetchMovie();
-    loadSavedData();
-  }, [id]);
 
-  // ------------------------------------------
-  // 【解説】作品の照合は「id + media_type」で行う
-  //
-  // TMDB では映画とTVドラマのIDが別々に採番されているため、
-  // 同じ id（例: 1399）の映画とドラマが存在しえます。
-  // id だけで探すと別作品の記録を上書きしてしまうので、
-  // media_type もあわせて比較します。
-  // ※TV対応前に保存した古いデータには media_type が無いため、
-  //   その場合は 'movie' とみなします。
-  // ------------------------------------------
-  function isSameItem(m) {
-    return String(m.id) === String(id) && (m.media_type || 'movie') === type;
-  }
-
-  // LocalStorageから保存済みデータを読み込む
-  function loadSavedData() {
-    const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
-    const found = saved.find(isSameItem);
-    // ↑ find: 条件に合う最初の要素を返す（なければundefined）
-
-    if (found) {
-      setRating(found.rating || 0);
-      setReview(found.review || '');
-      setTags(found.tags || []);
-      setStatus(found.status || null);
-    } else {
-      setRating(0);
-      setReview('');
-      setTags([]);
-      setStatus(null);
-    }
-  }
+    return () => {
+      ignore = true;
+    };
+  }, [id, type]);
 
   // 作品をLocalStorageに保存する
   function saveMovie(newStatus, newRating, newReview, newTags) {
@@ -104,7 +114,7 @@ function DetailPage() {
 
     const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
     // 既存データを探す
-    const index = saved.findIndex(isSameItem);
+    const index = saved.findIndex((m) => isSameItem(m, id, type));
 
     const movieData = {
       id: movie.id,
@@ -156,7 +166,7 @@ function DetailPage() {
   // 記録を削除
   function removeMovie() {
     const saved = JSON.parse(localStorage.getItem('watchlog_movies') || '[]');
-    const filtered = saved.filter((m) => !isSameItem(m));
+    const filtered = saved.filter((m) => !isSameItem(m, id, type));
     localStorage.setItem('watchlog_movies', JSON.stringify(filtered));
     setRating(0);
     setReview('');

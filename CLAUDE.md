@@ -69,8 +69,7 @@ src/
 
 ## 把握している課題（アップデート候補）
 
-- **useEffect の依存配列**: `DetailPage` の依存が `[id]` のみで `type` が入っていない。
-- **lint エラー（既存）**: `npm run lint` で4件のエラー・1件の警告。DetailPage（未使用の `navigate`、`loadSavedData` の宣言前の参照）、MyListPage / StatsPage（effect 内で同期的に setState）。
+- **lint エラー（既存）**: MyListPage / StatsPage で「effect 内で同期的に setState」のエラー（計2件）。
 - **API キー直書き**: ソースに埋め込み・3ファイルに重複。共通モジュール化や `.env`（`VITE_` 変数）化を検討。※静的サイトなのでビルド後も公開される点は変わらない。
 - **GitHub Pages の SPA リロード問題**: `404.html` のフォールバックが無いため、`/detail/...` などを直接開く／リロードすると 404 になる可能性あり。
 - **未使用ファイル**: `src/index.css`（どこからも import されていない）、`src/assets/` の Vite テンプレート素材。
