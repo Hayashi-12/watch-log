@@ -15,12 +15,12 @@ npm run dev      # http://localhost:5173/watch-log/
 npm run build    # dist/ に出力（postbuild で 404.html も生成）
 npm run lint     # ESLint（エラー0件を維持する）
 npm test         # Vitest（1回実行）。npm run test:watch で監視モード
-npm run deploy   # build → gh-pages ブランチへ公開（GitHub Pages）
 ```
 
 テストは Vitest + React Testing Library（環境は jsdom、設定は `vite.config.js` の `test`、共通設定は `src/test/setup.js`）。
 テストファイルは対象の隣に `*.test.js(x)` で置く。TMDB 通信は `vi.stubGlobal('fetch')` または `vi.mock('../api/tmdb')` でモックし、実 API は叩かない。
-GitHub Actions（`.github/workflows/ci.yml`）で push / PR ごとに lint・test・build を実行する。
+GitHub Actions（`.github/workflows/ci.yml`）で push / PR ごとに lint・test・build を実行し、`main` への push ではチェック通過後に GitHub Pages へ自動デプロイする（手動デプロイは廃止）。
+本番ビルドの API キーはリポジトリの Secrets `VITE_TMDB_API_KEY` から渡す。
 
 ## 技術スタック
 
@@ -67,7 +67,7 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 ## 外部API
 
 - TMDB v3。通信はすべて `src/api/tmdb.js` に集約（`searchMulti` / `fetchDetail` / `IMG_URL` / `IMG_URL_SMALL`）。ページから直接 fetch しない。
-- API キーは `.env.local` の `VITE_TMDB_API_KEY`（Git 管理外）。`.env.example` が雛形。ビルド・デプロイ時にもこのファイルが必要。
+- API キーは `.env.local` の `VITE_TMDB_API_KEY`（Git 管理外）。`.env.example` が雛形。ローカルのビルドにも必要。本番は Secrets から渡される。
 - `language=ja-JP` を付けて日本語で取得。`response.ok` を確認し、エラー時は throw する。
 
 ## コーディング規約

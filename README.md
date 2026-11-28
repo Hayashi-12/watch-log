@@ -2,7 +2,7 @@
 
 映画・TVドラマの視聴記録＆レビュー管理アプリ
 
-[![CI](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml)
+[![CI/CD](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Vitest](https://img.shields.io/badge/tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)
@@ -65,7 +65,7 @@ Netflixで映画を観ることが趣味ですが、「あの映画面白かっ�
 | | LocalStorage | 視聴記録・レビューの保存（JSON形式） |
 | テスト | Vitest / React Testing Library | ロジック・画面操作の自動テスト |
 | 開発環境 | Vite 8 / ESLint | 開発サーバー・ビルド・静的解析 |
-| CI / 公開 | GitHub Actions / GitHub Pages | push ごとの自動チェック・アプリの公開 |
+| CI/CD・公開 | GitHub Actions / GitHub Pages | push ごとの自動チェックと自動デプロイ |
 
 ---
 
@@ -102,6 +102,7 @@ async/await でデータを取得し、通信中はスピナーを表示。`resp
 | ⚡ パフォーマンス | 統計ページの遅延読み込みで初回読み込みサイズを削減 |
 | 🐛 不具合修正 | 共有されたURLから詳細ページを開いたとき、「戻る」ボタンでアプリの外に出てしまう問題を修正 |
 | ✅ 品質 | ESLint のエラー・警告（計5件）を0件に。テスト28件と GitHub Actions による CI を導入 |
+| 🚀 CI/CD | 手作業だったデプロイを自動化。main に push するとテスト通過後に自動で公開 |
 | 🔒 保守 | 依存パッケージを更新し、`npm audit` の脆弱性警告を0件に |
 
 ### 特に学びが大きかった不具合：映画とドラマのID重複
@@ -139,7 +140,20 @@ npm test            # テストを実行
 npm run test:watch  # ファイル変更を監視して自動実行
 ```
 
-GitHub Actions により、`main` への push とプルリクエストのたびに **lint → テスト → ビルド** が自動で実行されます。
+## 🚀 CI/CD
+
+GitHub Actions で、チェックから公開までを自動化しています。
+
+```
+push / プルリクエスト ──▶ lint ──▶ テスト ──▶ ビルド
+                                               │
+                              （main ブランチのみ）▼
+                                       GitHub Pages に自動公開
+```
+
+- プルリクエストでは **lint・テスト・ビルド** だけを実行し、問題があればマージ前に気づけます。
+- `main` に push すると、チェックがすべて通った場合だけ GitHub Pages に公開されます。テストが失敗したコードは公開されません。
+- TMDB の API キーは GitHub の Secrets で管理し、リポジトリには含めていません。
 
 ---
 
@@ -147,7 +161,7 @@ GitHub Actions により、`main` への push とプルリクエストのたび�
 
 ```
 watch-log/
-├── .github/workflows/ci.yml   # CI（lint・テスト・ビルド）
+├── .github/workflows/ci.yml   # CI/CD（lint・テスト・ビルド・自動公開）
 ├── src/
 │   ├── App.jsx                # ルーティングとレイアウト
 │   ├── App.css                # 全体のスタイル
@@ -210,7 +224,8 @@ npm run dev
 | `npm test` | テストを実行 |
 | `npm run lint` | ESLint で静的解析 |
 | `npm run build` | 本番用にビルド |
-| `npm run deploy` | GitHub Pages に公開 |
+
+※ 公開は GitHub Actions が自動で行うため、手動のデプロイコマンドはありません。
 
 ---
 
@@ -223,7 +238,7 @@ npm run dev
 | 画面遷移 | JSで表示切替 | React Router（SPA） |
 | グラフ | Chart.js | Recharts |
 | テスト | なし | Vitest + React Testing Library（28件） |
-| 公開 | GitHub Pages（静的） | GitHub Pages（ビルド＋デプロイ）＋ GitHub Actions で CI |
+| 公開 | GitHub Pages（静的） | GitHub Actions による CI/CD で自動公開 |
 
 1作目でHTML/CSS/JavaScriptの基礎を固め、2作目でReact・外部API連携・コンポーネント設計に挑戦しました。
 さらに2作目を公開後に見直すことで、「作って終わり」ではなく**不具合を見つけて直し、テストで品質を守る**という開発の流れを経験しました。
