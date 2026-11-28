@@ -7,7 +7,7 @@
 // ============================================
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 // ↑ useParams: URLの :type と :id 部分を取得するフック
 //   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
 import { fetchDetail, IMG_URL } from '../api/tmdb';
@@ -18,6 +18,8 @@ import { loadItems, saveItems, isSameItem, findSavedItem } from '../utils/storag
 function DetailPage() {
   const { type, id } = useParams();
   // ↑ type: 'movie' or 'tv'、id: 作品ID
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -188,6 +190,25 @@ function DetailPage() {
     setTags(tags.filter((t) => t !== tagToRemove));
   }
 
+  // ------------------------------------------
+  // 【解説】「戻る」ボタン
+  //
+  // navigate(-1) は「ブラウザの戻る」と同じ動きです。
+  // ただし、共有されたURLから詳細ページを直接開いた場合、
+  // 1つ前のページはアプリの外（SNSや検索サイトなど）になってしまいます。
+  //
+  // React Router では、アプリ内で最初に表示したページの
+  // location.key が 'default' になるため、
+  // その場合は戻る代わりに検索ページ（'/'）へ移動します。
+  // ------------------------------------------
+  function handleBack() {
+    if (location.key !== 'default') {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  }
+
   // ★の表示
   function renderStars() {
     const stars = [];
@@ -228,13 +249,9 @@ function DetailPage() {
   return (
     <div className="fade-in">
       {/* 戻るボタン */}
-      <button className="btn-back" onClick={() => window.history.back()}>
+      <button className="btn-back" onClick={handleBack}>
         ← 戻る
       </button>
-      {/*
-        navigate(-1) は「ブラウザの戻る」と同じ。
-        navigate('/mylist') のようにパスを指定することもできます。
-      */}
 
       {/* 作品情報 */}
       <div className="detail-top">
@@ -336,7 +353,7 @@ function DetailPage() {
           <button className="btn-save-review" onClick={handleSaveReview}>
             保存する
           </button>
-          <button className="btn-back" onClick={() => window.history.back()} style={{ margin: 0 }}>
+          <button className="btn-back" onClick={() => navigate('/')} style={{ margin: 0 }}>
             🏠 検索に戻る
           </button>
           {(rating > 0 || review) && (

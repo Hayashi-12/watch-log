@@ -100,4 +100,45 @@ describe('DetailPage', () => {
 
     expect(await screen.findByText('作品が見つかりませんでした')).toBeInTheDocument();
   });
+
+  // ------------------------------------------
+  // 「戻る」ボタン
+  // initialEntries に複数のURLを渡すと「そのページから移動してきた」状態を再現できる
+  // ------------------------------------------
+  function renderWithHistory(entries) {
+    fetchDetail.mockResolvedValue({ id: 550, title: 'テスト映画', genres: [] });
+    return render(
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+        <Routes>
+          <Route path="/" element={<p>検索ページ</p>} />
+          <Route path="/mylist" element={<p>マイリストページ</p>} />
+          <Route path="/detail/:type/:id" element={<DetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it('アプリ内から来た場合、「← 戻る」で前のページに戻る', async () => {
+    renderWithHistory(['/mylist', '/detail/movie/550']);
+
+    await userEvent.click(await screen.findByRole('button', { name: '← 戻る' }));
+
+    expect(screen.getByText('マイリストページ')).toBeInTheDocument();
+  });
+
+  it('URLを直接開いた場合、「← 戻る」でアプリの外ではなく検索ページに移動する', async () => {
+    renderWithHistory(['/detail/movie/550']);
+
+    await userEvent.click(await screen.findByRole('button', { name: '← 戻る' }));
+
+    expect(screen.getByText('検索ページ')).toBeInTheDocument();
+  });
+
+  it('「🏠 検索に戻る」はどこから来ても検索ページに移動する', async () => {
+    renderWithHistory(['/mylist', '/detail/movie/550']);
+
+    await userEvent.click(await screen.findByRole('button', { name: '🏠 検索に戻る' }));
+
+    expect(screen.getByText('検索ページ')).toBeInTheDocument();
+  });
 });
