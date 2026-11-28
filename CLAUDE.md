@@ -10,6 +10,7 @@ TMDB API で作品を検索し、評価・感想・タグを LocalStorage に保
 
 ```bash
 npm install
+cp .env.example .env.local   # 初回のみ。VITE_TMDB_API_KEY に TMDB のキーを書く
 npm run dev      # http://localhost:5173/watch-log/
 npm run build    # dist/ に出力
 npm run lint     # ESLint
@@ -29,6 +30,8 @@ src/
 ├── main.jsx                 # エントリーポイント
 ├── App.jsx                  # ルーティング・ヘッダー。検索状態をここで保持（リフトアップ）
 ├── App.css                  # アプリ全体のスタイル（CSS変数でテーマ定義）
+├── api/
+│   └── tmdb.js              # TMDB API 通信（APIキーは環境変数から）
 └── components/
     ├── SearchPage.jsx       # TMDB /search/multi で検索（movie と tv のみ表示）
     ├── DetailPage.jsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
@@ -57,9 +60,9 @@ src/
 
 ## 外部API
 
-- TMDB v3。`language=ja-JP` を付けて日本語で取得。
-- 画像: `https://image.tmdb.org/t/p/w300`（一覧は w200）
-- API キー・BASE_URL・IMG_URL が各コンポーネントに直書きで重複している（SearchPage / DetailPage / MyListPage）。
+- TMDB v3。通信はすべて `src/api/tmdb.js` に集約（`searchMulti` / `fetchDetail` / `IMG_URL` / `IMG_URL_SMALL`）。ページから直接 fetch しない。
+- API キーは `.env.local` の `VITE_TMDB_API_KEY`（Git 管理外）。`.env.example` が雛形。ビルド・デプロイ時にもこのファイルが必要。
+- `language=ja-JP` を付けて日本語で取得。`response.ok` を確認し、エラー時は throw する。
 
 ## コーディング規約
 
@@ -70,11 +73,9 @@ src/
 ## 把握している課題（アップデート候補）
 
 - **lint エラー（既存）**: MyListPage / StatsPage で「effect 内で同期的に setState」のエラー（計2件）。
-- **API キー直書き**: ソースに埋め込み・3ファイルに重複。共通モジュール化や `.env`（`VITE_` 変数）化を検討。※静的サイトなのでビルド後も公開される点は変わらない。
 - **GitHub Pages の SPA リロード問題**: `404.html` のフォールバックが無いため、`/detail/...` などを直接開く／リロードすると 404 になる可能性あり。
 - **未使用ファイル**: `src/index.css`（どこからも import されていない）、`src/assets/` の Vite テンプレート素材。
 - `MyListPage` のタブ件数表示でレンダーごとに LocalStorage を読み直している。
-- fetch のエラー時に `response.ok` を確認していない。
 
 ## README
 

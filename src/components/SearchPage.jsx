@@ -9,11 +9,8 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-// TMDB API の設定
-const API_KEY = 'e82f51095289d9792d8eb38e378c888f';
-const BASE_URL = 'https://api.themoviedb.org/3';
-const IMG_URL = 'https://image.tmdb.org/t/p/w300';
+import { searchMulti, IMG_URL } from '../api/tmdb';
+// ↑ TMDB との通信は api/tmdb.js にまとめてある
 
 // ------------------------------------------
 // 【解説】props の受け取り方
@@ -35,17 +32,8 @@ function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched 
     setSearched(true);
 
     try {
-      const response = await fetch(
-        `${BASE_URL}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&language=ja-JP`
-      );
-
-      const data = await response.json();
-
-      const filtered = (data.results || []).filter(
-        (item) => item.media_type === 'movie' || item.media_type === 'tv'
-      );
-
-      setMovies(filtered);
+      const results = await searchMulti(query);
+      setMovies(results);
     } catch (error) {
       console.error('検索エラー:', error);
       setMovies([]);

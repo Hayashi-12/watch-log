@@ -10,10 +10,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 // ↑ useParams: URLの :type と :id 部分を取得するフック
 //   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
-
-const API_KEY = 'e82f51095289d9792d8eb38e378c888f';
-const BASE_URL = 'https://api.themoviedb.org/3';
-const IMG_URL = 'https://image.tmdb.org/t/p/w300';
+import { fetchDetail, IMG_URL } from '../api/tmdb';
 
 // ------------------------------------------
 // 【解説】作品の照合は「id + media_type」で行う
@@ -89,14 +86,12 @@ function DetailPage() {
       // ↑ ?. (オプショナルチェーン): found が undefined でもエラーにならない
 
       try {
-        const response = await fetch(
-          `${BASE_URL}/${type}/${id}?api_key=${API_KEY}&language=ja-JP`
-        );
-        // ↑ type が 'movie' なら /movie/123、'tv' なら /tv/456 になる
-        const data = await response.json();
+        const data = await fetchDetail(type, id);
+        // ↑ type が 'movie' なら /movie/123、'tv' なら /tv/456 を取得
         if (!ignore) setMovie(data);
       } catch (error) {
         console.error('取得エラー:', error);
+        if (!ignore) setMovie(null); // 「作品が見つかりませんでした」を表示
       }
       if (!ignore) setLoading(false);
     }

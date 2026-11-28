@@ -8,8 +8,7 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-const IMG_URL = 'https://image.tmdb.org/t/p/w200';
+import { IMG_URL_SMALL as IMG_URL } from '../api/tmdb';
 
 function MyListPage() {
   const [tab, setTab] = useState('watched'); // 'watched' or 'watchlist'
