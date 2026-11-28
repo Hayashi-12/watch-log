@@ -13,49 +13,53 @@ npm install
 cp .env.example .env.local   # 初回のみ。VITE_TMDB_API_KEY に TMDB のキーを書く
 npm run dev      # http://localhost:5173/watch-log/
 npm run build    # dist/ に出力（postbuild で 404.html も生成）
+npm run typecheck  # tsc による型チェック（エラー0件を維持する）
 npm run lint     # ESLint（エラー0件を維持する）
 npm test         # Vitest（1回実行）。npm run test:watch で監視モード
 ```
 
-テストは Vitest + React Testing Library（環境は jsdom、設定は `vite.config.js` の `test`、共通設定は `src/test/setup.js`）。
-テストファイルは対象の隣に `*.test.js(x)` で置く。TMDB 通信は `vi.stubGlobal('fetch')` または `vi.mock('../api/tmdb')` でモックし、実 API は叩かない。
-GitHub Actions（`.github/workflows/ci.yml`）で push / PR ごとに lint・test・build を実行し、`main` への push ではチェック通過後に GitHub Pages へ自動デプロイする（手動デプロイは廃止）。
+テストは Vitest + React Testing Library（環境は jsdom、設定は `vite.config.ts` の `test`、共通設定は `src/test/setup.ts`）。
+テストファイルは対象の隣に `*.test.ts(x)` で置く。TMDB 通信は `vi.stubGlobal('fetch')` または `vi.mock('../api/tmdb')` でモックし、実 API は叩かない。
+GitHub Actions（`.github/workflows/ci.yml`）で push / PR ごとに typecheck・lint・test・build を実行し、`main` への push ではチェック通過後に GitHub Pages へ自動デプロイする（手動デプロイは廃止）。
 本番ビルドの API キーはリポジトリの Secrets `VITE_TMDB_API_KEY` から渡す。
 
 ## 技術スタック
 
-React 19 / React Router 7 / Recharts 3 / Vite 8 / ESLint 10（すべて JavaScript、TypeScript は未使用）
+TypeScript 6（strict）/ React 19 / React Router 7 / Recharts 3 / Vite 8 / ESLint 10 + typescript-eslint / Vitest
+
+※ TypeScript 7 は typescript-eslint が未対応のため 6.0 系に固定している（`~6.0`）。
 
 ## 構成
 
 ```
 src/
-├── main.jsx                 # エントリーポイント
-├── App.jsx                  # ルーティング・ヘッダー。検索状態をここで保持（リフトアップ）。StatsPage は React.lazy で遅延読み込み
+├── main.tsx                 # エントリーポイント
+├── types.ts                 # 保存データ（WatchItem）・TMDB レスポンスの型定義
+├── App.tsx                  # ルーティング・ヘッダー。検索状態をここで保持（リフトアップ）。StatsPage は React.lazy で遅延読み込み
 ├── App.css                  # アプリ全体のスタイル（CSS変数でテーマ定義）
 ├── api/
-│   └── tmdb.js              # TMDB API 通信（APIキーは環境変数から）
+│   └── tmdb.ts              # TMDB API 通信（APIキーは環境変数から）
 ├── utils/
-│   ├── storage.js           # LocalStorage の読み書き・作品の照合（loadItems / saveItems / isSameItem / findSavedItem）
-│   ├── listOptions.js       # マイリストの並び替え・絞り込み（sortItems / filterItems / collectTags）
-│   └── backup.js            # バックアップ JSON の作成・検証・統合（createBackup / parseBackup / mergeItems）
+│   ├── storage.ts           # LocalStorage の読み書き・作品の照合（loadItems / saveItems / isSameItem / findSavedItem）
+│   ├── listOptions.ts       # マイリストの並び替え・絞り込み（sortItems / filterItems / collectTags）
+│   └── backup.ts            # バックアップ JSON の作成・検証・統合（createBackup / parseBackup / mergeItems）
 └── components/
-    ├── SearchPage.jsx       # TMDB /search/multi で検索（movie と tv のみ表示）
-    ├── DetailPage.jsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
-    ├── MyListPage.jsx       # 「観た」「観たい」タブ。並び替え・種類/タグでの絞り込み
-    ├── BackupSection.jsx    # マイリスト下部のバックアップ（書き出し・読み込み）
-    └── StatsPage.jsx        # ジャンル別円グラフ・評価分布棒グラフ（Recharts）
+    ├── SearchPage.tsx       # TMDB /search/multi で検索（movie と tv のみ表示）
+    ├── DetailPage.tsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
+    ├── MyListPage.tsx       # 「観た」「観たい」タブ。並び替え・種類/タグでの絞り込み
+    ├── BackupSection.tsx    # マイリスト下部のバックアップ（書き出し・読み込み）
+    └── StatsPage.tsx        # ジャンル別円グラフ・評価分布棒グラフ（Recharts）
 ```
 
 ルート（`BrowserRouter basename="/watch-log"`）:
 `/` 検索 ・ `/mylist` マイリスト ・ `/detail/:type/:id`（type は `movie` | `tv`）・ `/stats` 統計
 
-`vite.config.js` の `base: '/watch-log/'` と `basename` は GitHub Pages のパスに合わせているので、変更する場合は両方そろえること。
+`vite.config.ts` の `base: '/watch-log/'` と `basename` は GitHub Pages のパスに合わせているので、変更する場合は両方そろえること。
 GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/index.html` を `dist/404.html` にコピーしている（`package.json` の `postbuild`）。
 
 ## データ
 
-- LocalStorage キー: `watchlog_movies`（作品オブジェクトの配列、JSON）。読み書きは必ず `src/utils/storage.js` 経由で行う。
+- LocalStorage キー: `watchlog_movies`（作品オブジェクトの配列、JSON）。読み書きは必ず `src/utils/storage.ts` 経由で行う。
 - 1件の形:
   ```js
   { id, media_type, title, poster_path, release_date, vote_average,
@@ -70,13 +74,15 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 
 ## 外部API
 
-- TMDB v3。通信はすべて `src/api/tmdb.js` に集約（`searchMulti` / `fetchDetail` / `IMG_URL` / `IMG_URL_SMALL`）。ページから直接 fetch しない。
+- TMDB v3。通信はすべて `src/api/tmdb.ts` に集約（`searchMulti` / `fetchDetail` / `IMG_URL` / `IMG_URL_SMALL`）。ページから直接 fetch しない。
 - API キーは `.env.local` の `VITE_TMDB_API_KEY`（Git 管理外）。`.env.example` が雛形。ローカルのビルドにも必要。本番は Secrets から渡される。
 - `language=ja-JP` を付けて日本語で取得。`response.ok` を確認し、エラー時は throw する。
 
 ## コーディング規約
 
 - 各ファイル先頭とコード中に、学習用の日本語「【解説】」コメントがある。既存のスタイルに合わせ、コメントは日本語で書く。
+- 型は `src/types.ts` に集約する。`any` は使わない（外部から来るデータは `unknown` で受けて検証する）。props は `interface XxxProps` で定義する。
+- テスト用の記録は `src/test/factories.ts` の `makeItem()` で作る。
 - 関数コンポーネント + Hooks。状態管理ライブラリは使っていない。
 - データの加工（並び替え・絞り込み・検証など）は `utils/` の純粋な関数に書き、コンポーネントは表示と操作に集中させる。
 - 画面遷移は `useNavigate` を使う（`window.history.back()` は使わない）。「戻る」は `location.key === 'default'`（アプリ内で最初のページ）なら `'/'` へ移動する。

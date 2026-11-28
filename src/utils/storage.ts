@@ -1,5 +1,5 @@
 // ============================================
-// storage.js - LocalStorage の読み書きをまとめたモジュール
+// storage.ts - LocalStorage の読み書きをまとめたモジュール
 //
 // 【解説】
 // 以前は各ページで localStorage.getItem('watchlog_movies') と
@@ -8,10 +8,12 @@
 // データが壊れていた場合の対策も1か所で行えます。
 // ============================================
 
+import type { MediaType, WatchItem } from '../types';
+
 const STORAGE_KEY = 'watchlog_movies';
 
 // 保存済みの全作品を取得（データが無い・壊れている場合は空配列）
-export function loadItems() {
+export function loadItems(): WatchItem[] {
   try {
     const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     return Array.isArray(items) ? items : [];
@@ -22,7 +24,7 @@ export function loadItems() {
 }
 
 // 全作品を保存
-export function saveItems(items) {
+export function saveItems(items: WatchItem[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 }
 
@@ -36,11 +38,16 @@ export function saveItems(items) {
 // ※TV対応前に保存した古いデータには media_type が無いため、
 //   その場合は 'movie' とみなします。
 // ------------------------------------------
-export function isSameItem(item, id, type) {
+export function isSameItem(
+  item: Pick<WatchItem, 'id' | 'media_type'>,
+  // ↑ Pick: WatchItem のうち id と media_type だけを持つ型
+  id: string | number,
+  type: MediaType
+): boolean {
   return String(item.id) === String(id) && (item.media_type || 'movie') === type;
 }
 
 // 指定した作品の保存済みデータを探す（なければundefined）
-export function findSavedItem(id, type) {
+export function findSavedItem(id: string | number, type: MediaType): WatchItem | undefined {
   return loadItems().find((item) => isSameItem(item, id, type));
 }

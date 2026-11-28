@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { loadItems, saveItems, isSameItem, findSavedItem } from './storage';
+import { makeItem } from '../test/factories';
 
 describe('loadItems / saveItems', () => {
   it('何も保存されていなければ空配列を返す', () => {
@@ -7,7 +8,7 @@ describe('loadItems / saveItems', () => {
   });
 
   it('保存したデータをそのまま読み込める', () => {
-    const items = [{ id: 1, media_type: 'movie', title: 'テスト' }];
+    const items = [makeItem({ id: 1, media_type: 'movie', title: 'テスト' })];
     saveItems(items);
     expect(loadItems()).toEqual(items);
   });
@@ -41,11 +42,11 @@ describe('isSameItem', () => {
 describe('findSavedItem', () => {
   it('同じ id の映画とTVが保存されていても、指定した方だけを返す', () => {
     saveItems([
-      { id: 1399, media_type: 'movie', title: '映画版' },
-      { id: 1399, media_type: 'tv', title: 'ドラマ版' },
+      makeItem({ id: 1399, media_type: 'movie', title: '映画版' }),
+      makeItem({ id: 1399, media_type: 'tv', title: 'ドラマ版' }),
     ]);
-    expect(findSavedItem('1399', 'tv').title).toBe('ドラマ版');
-    expect(findSavedItem('1399', 'movie').title).toBe('映画版');
+    expect(findSavedItem('1399', 'tv')?.title).toBe('ドラマ版');
+    expect(findSavedItem('1399', 'movie')?.title).toBe('映画版');
   });
 
   it('見つからなければ undefined を返す', () => {

@@ -1,5 +1,5 @@
 // ============================================
-// App.jsx - アプリ全体の司令塔
+// App.tsx - アプリ全体の司令塔
 //
 // 【解説】状態の「リフトアップ」
 // SearchPage の中で検索結果を管理すると、
@@ -23,6 +23,7 @@ import { useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
 
 import SearchPage from './components/SearchPage';
+import type { TitleSearchResult } from './api/tmdb';
 import MyListPage from './components/MyListPage';
 import DetailPage from './components/DetailPage';
 const StatsPage = lazy(() => import('./components/StatsPage'));
@@ -32,7 +33,7 @@ import './App.css';
 function App() {
   // 検索の状態をAppで管理（リフトアップ）
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
+  const [searchResults, setSearchResults] = useState<TitleSearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
 
   return (

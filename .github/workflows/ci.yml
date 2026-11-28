@@ -1,6 +1,6 @@
 # ============================================
 # CI/CD
-# - push / プルリクエストのたびに lint・テスト・ビルドを実行（CI）
+# - push / プルリクエストのたびに 型チェック・lint・テスト・ビルドを実行（CI）
 # - main への push でチェックが通ったら GitHub Pages に自動公開（CD）
 #
 # 事前準備（リポジトリの Settings で設定）
@@ -28,6 +28,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run lint
       - run: npm test
 

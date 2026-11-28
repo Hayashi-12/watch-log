@@ -1,5 +1,5 @@
 // ============================================
-// DetailPage.jsx - 作品詳細ページ
+// DetailPage.tsx - 作品詳細ページ
 //
 // 【解説】useEffect の使い方
 // 「ページが表示された時にAPIからデータを取得する」
@@ -7,6 +7,7 @@
 // ============================================
 
 import { useState, useEffect } from 'react';
+import type { KeyboardEvent } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 // ↑ useParams: URLの :type と :id 部分を取得するフック
 //   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
@@ -14,24 +15,60 @@ import { fetchDetail, IMG_URL } from '../api/tmdb';
 import { loadItems, saveItems, isSameItem, findSavedItem } from '../utils/storage';
 // ↑ isSameItem / findSavedItem はコンポーネントの外で定義した「純粋な関数」。
 //   useEffect の中から呼んでも依存配列に入れる必要がありません。
+import type { MediaType, TitleDetail, WatchItem, WatchStatus } from '../types';
 
+// 作品が見つからないときの表示
+function NotFound() {
+  return (
+    <div className="empty-state">
+      <div className="empty-state-icon">😢</div>
+      <h3>作品が見つかりませんでした</h3>
+    </div>
+  );
+}
+
+// ------------------------------------------
+// 【解説】URL のチェックと画面の表示を分ける
+//
+// useParams() で取れる値は「ただの文字列（または undefined）」なので、
+// /detail/abc/1 のような URL では type が 'movie' でも 'tv' でもありません。
+// ここで正しい URL かを確かめ、正しいときだけ
+// 型が確定した値（MediaType）を DetailContent に渡します。
+// ------------------------------------------
 function DetailPage() {
   const { type, id } = useParams();
-  // ↑ type: 'movie' or 'tv'、id: 作品ID
+
+  if ((type !== 'movie' && type !== 'tv') || !id) {
+    return <NotFound />;
+  }
+  // ↑ この if を通過した後は、TypeScript が type を MediaType 型だと判断してくれる
+
+  return <DetailContent type={type} id={id} />;
+}
+
+interface DetailContentProps {
+  type: MediaType;
+  id: string;
+}
+
+function DetailContent({ type, id }: DetailContentProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [movie, setMovie] = useState(null);
+  // 【解説】useState<型>(初期値)
+  // 初期値が null だけだと「null しか入らない」と推測されてしまうので、
+  // <TitleDetail | null> のように入れてよい型を明示します。
+  const [movie, setMovie] = useState<TitleDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
   // レビュー関連のstate
   const [rating, setRating] = useState(0);
   const [review, setReview] = useState('');
-  const [tags, setTags] = useState([]);
+  const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
 
-  // 記録状態
-  const [status, setStatus] = useState(null); // 'watched' or 'watchlist' or null
+  // 記録状態（null = 未記録）
+  const [status, setStatus] = useState<WatchStatus | null>(null);
   const [toast, setToast] = useState(''); // トースト通知メッセージ
 
   // ------------------------------------------
@@ -86,17 +123,17 @@ function DetailPage() {
   }, [id, type]);
 
   // 作品をLocalStorageに保存する
-  function saveMovie(newStatus, newRating, newReview, newTags) {
+  function saveMovie(newStatus: WatchStatus, newRating: number, newReview: string, newTags: string[]) {
     if (!movie) return;
 
     const saved = loadItems();
     // 既存データを探す
     const index = saved.findIndex((m) => isSameItem(m, id, type));
 
-    const movieData = {
+    const movieData: WatchItem = {
       id: movie.id,
       media_type: type,
-      title: movie.title || movie.name,
+      title: movie.title || movie.name || '',
       poster_path: movie.poster_path,
       release_date: movie.release_date || movie.first_air_date,
       vote_average: movie.vote_average,
@@ -175,7 +212,7 @@ function DetailPage() {
   }
 
   // タグを追加（Enterキーで）
-  function handleTagKeyDown(e) {
+  function handleTagKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter' && tagInput.trim()) {
       if (!tags.includes(tagInput.trim())) {
         setTags([...tags, tagInput.trim()]);
@@ -186,7 +223,7 @@ function DetailPage() {
   }
 
   // タグを削除
-  function removeTag(tagToRemove) {
+  function removeTag(tagToRemove: string) {
     setTags(tags.filter((t) => t !== tagToRemove));
   }
 
@@ -238,13 +275,11 @@ function DetailPage() {
 
   // 作品が見つからない
   if (!movie) {
-    return (
-      <div className="empty-state">
-        <div className="empty-state-icon">😢</div>
-        <h3>作品が見つかりませんでした</h3>
-      </div>
-    );
+    return <NotFound />;
   }
+
+  const title = movie.title || movie.name || '';
+  const releaseDate = movie.release_date || movie.first_air_date;
 
   return (
     <div className="fade-in">
@@ -259,7 +294,7 @@ function DetailPage() {
           <img
             className="detail-poster"
             src={`${IMG_URL}${movie.poster_path}`}
-            alt={movie.title}
+            alt={title}
           />
         ) : (
           <div className="detail-poster" style={{
@@ -272,16 +307,17 @@ function DetailPage() {
         )}
 
         <div className="detail-info">
-          <h1>{movie.title || movie.name}</h1>
+          <h1>{title}</h1>
           <div className="detail-meta">
-            {(movie.release_date || movie.first_air_date) && (
-              <span>📅 {(movie.release_date || movie.first_air_date).substring(0, 4)}</span>
+            {releaseDate && (
+              <span>📅 {releaseDate.substring(0, 4)}</span>
             )}
-            {movie.runtime > 0 && <span>⏱ {movie.runtime}分</span>}
-            {movie.number_of_seasons && (
+            {/* 【解説】(値 ?? 0) > 0: 値が undefined なら 0 として比較する */}
+            {(movie.runtime ?? 0) > 0 && <span>⏱ {movie.runtime}分</span>}
+            {(movie.number_of_seasons ?? 0) > 0 && (
               <span>📺 シーズン{movie.number_of_seasons}</span>
             )}
-            {movie.vote_average > 0 && (
+            {movie.vote_average !== undefined && movie.vote_average > 0 && (
               <span className="detail-rating">★ {movie.vote_average.toFixed(1)}</span>
             )}
           </div>

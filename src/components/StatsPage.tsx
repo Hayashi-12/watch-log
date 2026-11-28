@@ -1,5 +1,5 @@
 // ============================================
-// StatsPage.jsx - 視聴統計ダッシュボード
+// StatsPage.tsx - 視聴統計ダッシュボード
 //
 // 【解説】Recharts の使い方
 // Chart.jsはcanvasに描画しましたが、
@@ -43,7 +43,7 @@ function StatsPage() {
 
   // ジャンル別の集計（円グラフ用）
   function getGenreData() {
-    const genreCounts = {};
+    const genreCounts: Record<string, number> = {};
     movies.forEach((m) => {
       if (m.genres) {
         m.genres.forEach((genre) => {

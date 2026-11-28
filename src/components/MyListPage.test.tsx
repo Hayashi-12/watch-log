@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import MyListPage from './MyListPage';
 import { saveItems, loadItems } from '../utils/storage';
+import { makeItem } from '../test/factories';
+import type { WatchItem } from '../types';
 
 // ------------------------------------------
 // 【解説】MemoryRouter
@@ -26,9 +28,9 @@ describe('MyListPage', () => {
 
   it('タブに「観た」「観たい」それぞれの件数を表示する', () => {
     saveItems([
-      { id: 1, media_type: 'movie', title: 'A', status: 'watched' },
-      { id: 2, media_type: 'movie', title: 'B', status: 'watched' },
-      { id: 3, media_type: 'tv', title: 'C', status: 'watchlist' },
+      makeItem({ id: 1, media_type: 'movie', title: 'A', status: 'watched' }),
+      makeItem({ id: 2, media_type: 'movie', title: 'B', status: 'watched' }),
+      makeItem({ id: 3, media_type: 'tv', title: 'C', status: 'watchlist' }),
     ]);
     renderPage();
 
@@ -38,8 +40,8 @@ describe('MyListPage', () => {
 
   it('保存日が新しい順に並べる', () => {
     saveItems([
-      { id: 1, media_type: 'movie', title: '古い作品', status: 'watched', savedAt: '2025-01-01T00:00:00Z' },
-      { id: 2, media_type: 'movie', title: '新しい作品', status: 'watched', savedAt: '2025-06-01T00:00:00Z' },
+      makeItem({ id: 1, media_type: 'movie', title: '古い作品', status: 'watched', savedAt: '2025-01-01T00:00:00Z' }),
+      makeItem({ id: 2, media_type: 'movie', title: '新しい作品', status: 'watched', savedAt: '2025-06-01T00:00:00Z' }),
     ]);
     renderPage();
 
@@ -49,8 +51,8 @@ describe('MyListPage', () => {
 
   it('タブを切り替えると「観たい」の作品だけを表示する', async () => {
     saveItems([
-      { id: 1, media_type: 'movie', title: '観た作品', status: 'watched' },
-      { id: 2, media_type: 'movie', title: '観たい作品', status: 'watchlist' },
+      makeItem({ id: 1, media_type: 'movie', title: '観た作品', status: 'watched' }),
+      makeItem({ id: 2, media_type: 'movie', title: '観たい作品', status: 'watchlist' }),
     ]);
     renderPage();
 
@@ -62,8 +64,8 @@ describe('MyListPage', () => {
 
   it('同じ id の映画とTVを両方表示できる', () => {
     saveItems([
-      { id: 1399, media_type: 'movie', title: '映画版', status: 'watched' },
-      { id: 1399, media_type: 'tv', title: 'ドラマ版', status: 'watched' },
+      makeItem({ id: 1399, media_type: 'movie', title: '映画版', status: 'watched' }),
+      makeItem({ id: 1399, media_type: 'tv', title: 'ドラマ版', status: 'watched' }),
     ]);
     renderPage();
 
@@ -74,10 +76,10 @@ describe('MyListPage', () => {
   // ------------------------------------------
   // 並び替え・絞り込み
   // ------------------------------------------
-  const sample = [
-    { id: 1, media_type: 'movie', title: '映画A', status: 'watched', rating: 3, savedAt: '2025-03-01T00:00:00Z', tags: ['泣ける'] },
-    { id: 2, media_type: 'tv', title: 'ドラマB', status: 'watched', rating: 5, savedAt: '2025-01-01T00:00:00Z', tags: ['一気見'] },
-    { id: 3, media_type: 'movie', title: '映画C', status: 'watched', rating: 4, savedAt: '2025-02-01T00:00:00Z', tags: ['泣ける'] },
+  const sample: WatchItem[] = [
+    makeItem({ id: 1, media_type: 'movie', title: '映画A', status: 'watched', rating: 3, savedAt: '2025-03-01T00:00:00Z', tags: ['泣ける'] }),
+    makeItem({ id: 2, media_type: 'tv', title: 'ドラマB', status: 'watched', rating: 5, savedAt: '2025-01-01T00:00:00Z', tags: ['一気見'] }),
+    makeItem({ id: 3, media_type: 'movie', title: '映画C', status: 'watched', rating: 4, savedAt: '2025-02-01T00:00:00Z', tags: ['泣ける'] }),
   ];
 
   const titles = () =>
@@ -134,7 +136,7 @@ describe('MyListPage', () => {
   it('「書き出す」で JSON ファイルのダウンロードを開始する', async () => {
     saveItems(sample);
     // jsdom には createObjectURL が無いので、テストの間だけ偽物を用意する
-    const createObjectURL = vi.fn(() => 'blob:test');
+    const createObjectURL = vi.fn((blob: Blob) => (blob ? 'blob:test' : ''));
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -148,8 +150,9 @@ describe('MyListPage', () => {
       expect(JSON.parse(await blob.text()).items).toHaveLength(3);
       expect(screen.getByText('✓ 3件の記録を書き出しました')).toBeInTheDocument();
     } finally {
-      delete URL.createObjectURL;
-      delete URL.revokeObjectURL;
+      // テスト用に足したものを消して、元の状態に戻す
+      Reflect.deleteProperty(URL, 'createObjectURL');
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
     }
   });
 
@@ -173,7 +176,7 @@ describe('MyListPage', () => {
     expect(await screen.findByText('✓ 読み込みました（追加 1件・上書き 1件）')).toBeInTheDocument();
     expect(screen.getByText('ドラマB')).toBeInTheDocument();
     expect(loadItems()).toHaveLength(2);
-    expect(loadItems().find((m) => m.id === 1).rating).toBe(1);
+    expect(loadItems().find((m) => m.id === 1)?.rating).toBe(1);
   });
 
   it('読み込みの確認でキャンセルすると何も変わらない', async () => {

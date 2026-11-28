@@ -3,6 +3,7 @@
 映画・TVドラマの視聴記録＆レビュー管理アプリ
 
 [![CI/CD](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml/badge.svg)](https://github.com/Hayashi-12/watch-log/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Vitest](https://img.shields.io/badge/tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)
@@ -32,7 +33,7 @@ TMDB API から作品情報をリアルタイムに取得し、ポスター画�
 
 Netflixで映画を観ることが趣味ですが、「あの映画面白かったっけ？」「前に観たあの作品のタイトルが思い出せない」ということがよくありました。
 
-1作目のポートフォリオ「6th Man」をVanilla JavaScriptで開発した経験を活かし、2作目ではReact + 外部API連携に挑戦。技術的なステップアップと、自分が本当に使いたいアプリの開発を両立しました。
+1作目のポートフォリオ「6th Man」をVanilla JavaScriptで開発した経験を活かし、2作目ではReact + 外部API連携に挑戦。（のちに TypeScript へ移行）技術的なステップアップと、自分が本当に使いたいアプリの開発を両立しました。
 
 さらに公開から約半年後、自分のコードを見直して**不具合の修正・設計の改善・テストとCIの導入**を行いました（→ [改善の記録](#-改善の記録v11)）。
 
@@ -63,6 +64,7 @@ Netflixで映画を観ることが趣味ですが、「あの映画面白かっ�
 
 | 分類 | 技術 | 用途 |
 |---|---|---|
+| 言語 | TypeScript 6 | 型によるバグの早期発見（strict モード） |
 | フロントエンド | React 19 | コンポーネントベースのUI構築 |
 | | React Router 7 | 検索 → 詳細 → マイリストのページ遷移（SPA） |
 | | Recharts | 円グラフ・棒グラフの描画 |
@@ -76,14 +78,20 @@ Netflixで映画を観ることが趣味ですが、「あの映画面白かっ�
 
 ## 💡 工夫した点
 
+### TypeScript による型安全な設計
+保存データ・API レスポンスの形を `types.ts` に型として定義し、`strict` モードで型チェックしています。
+- 「映画 or ドラマ」を `'movie' | 'tv'` という型にし、それ以外の値が入らないように
+- URL から受け取った値は型を確かめてから使い、`/detail/abc/1` のような不正な URL でも正しく「見つかりません」と表示
+- バックアップから読み込むデータは `unknown` 型で受け取り、1件ずつ検証してから使う（`any` は使わない）
+
 ### 役割ごとに分けた設計
-画面（`components/`）、API通信（`api/tmdb.js`）、データ保存（`utils/storage.js`）を分離しました。画面のコンポーネントは「何を表示するか」に集中でき、APIキーの変更や保存形式の変更も1か所の修正で済みます。
+画面（`components/`）、API通信（`api/tmdb.ts`）、データ保存（`utils/storage.ts`）を分離しました。画面のコンポーネントは「何を表示するか」に集中でき、APIキーの変更や保存形式の変更も1か所の修正で済みます。
 
 ### 外部APIとの非同期通信
 async/await でデータを取得し、通信中はスピナーを表示。`response.ok` でHTTPエラーも検知し、作品が取得できない場合はメッセージを表示します。作品を素早く切り替えたときに古い通信結果で画面が上書きされないよう、`useEffect` のクリーンアップで対策しています。
 
 ### 状態のリフトアップ
-検索キーワードと結果を親コンポーネント（`App.jsx`）で管理し、詳細ページから戻っても検索結果が消えないようにしました。
+検索キーワードと結果を親コンポーネント（`App.tsx`）で管理し、詳細ページから戻っても検索結果が消えないようにしました。
 
 ### 表示速度への配慮
 サイズの大きいグラフライブラリを使う統計ページは `React.lazy` で必要なときだけ読み込むようにし、初回に読み込む JavaScript を **約60%削減**（導入時の計測で 595 kB → 243 kB）しました。
@@ -112,18 +120,19 @@ async/await でデータを取得し、通信中はスピナーを表示。`resp
 | 🐛 不具合修正 | 共有されたURLから詳細ページを開いたとき、「戻る」ボタンでアプリの外に出てしまう問題を修正 |
 | ✅ 品質 | ESLint のエラー・警告（計5件）を0件に。テストと GitHub Actions による CI を導入 |
 | 🚀 CI/CD | 手作業だったデプロイを自動化。main に push するとテスト通過後に自動で公開 |
+| 🔷 TypeScript 移行 | 全ファイルを TypeScript（strict モード）に移行し、CI に型チェックを追加 |
 | 🔒 保守 | 依存パッケージを更新し、`npm audit` の脆弱性警告を0件に |
 
 ### 特に学びが大きかった不具合：映画とドラマのID重複
 
 TMDB では映画とTVドラマのIDが**別々に採番**されているため、同じIDの映画とドラマが存在します。当初は保存データを `id` だけで照合していたため、ある映画を記録すると、同じIDのドラマの記録が上書きされてしまう状態でした。
 
-```js
+```ts
 // 修正前：id だけで照合
 saved.find((m) => String(m.id) === String(id));
 
 // 修正後：id と media_type（movie / tv）の組で照合
-export function isSameItem(item, id, type) {
+export function isSameItem(item: WatchItem, id: string | number, type: MediaType): boolean {
   return String(item.id) === String(id) && (item.media_type || 'movie') === type;
 }
 ```
@@ -156,13 +165,13 @@ npm run test:watch  # ファイル変更を監視して自動実行
 GitHub Actions で、チェックから公開までを自動化しています。
 
 ```
-push / プルリクエスト ──▶ lint ──▶ テスト ──▶ ビルド
-                                               │
-                              （main ブランチのみ）▼
-                                       GitHub Pages に自動公開
+push / プルリクエスト ──▶ 型チェック ──▶ lint ──▶ テスト ──▶ ビルド
+                                                             │
+                                            （main ブランチのみ）▼
+                                                     GitHub Pages に自動公開
 ```
 
-- プルリクエストでは **lint・テスト・ビルド** だけを実行し、問題があればマージ前に気づけます。
+- プルリクエストでは **型チェック・lint・テスト・ビルド** だけを実行し、問題があればマージ前に気づけます。
 - `main` に push すると、チェックがすべて通った場合だけ GitHub Pages に公開されます。テストが失敗したコードは公開されません。
 - TMDB の API キーは GitHub の Secrets で管理し、リポジトリには含めていません。
 
@@ -172,32 +181,35 @@ push / プルリクエスト ──▶ lint ──▶ テスト ──▶ ビル
 
 ```
 watch-log/
-├── .github/workflows/ci.yml   # CI/CD（lint・テスト・ビルド・自動公開）
+├── .github/workflows/ci.yml   # CI/CD（型チェック・lint・テスト・ビルド・自動公開）
 ├── src/
-│   ├── App.jsx                # ルーティングとレイアウト
+│   ├── App.tsx                # ルーティングとレイアウト
 │   ├── App.css                # 全体のスタイル
-│   ├── main.jsx               # エントリーポイント
+│   ├── main.tsx               # エントリーポイント
+│   ├── types.ts               # 保存データ・API レスポンスの型定義
 │   ├── api/
-│   │   └── tmdb.js            # TMDB API 通信
+│   │   └── tmdb.ts            # TMDB API 通信
 │   ├── utils/
-│   │   ├── storage.js         # LocalStorage の読み書き・作品の照合
-│   │   ├── listOptions.js     # マイリストの並び替え・絞り込み
-│   │   └── backup.js          # バックアップの書き出し・読み込み
+│   │   ├── storage.ts         # LocalStorage の読み書き・作品の照合
+│   │   ├── listOptions.ts     # マイリストの並び替え・絞り込み
+│   │   └── backup.ts          # バックアップの書き出し・読み込み
 │   ├── components/
-│   │   ├── SearchPage.jsx     # 作品検索
-│   │   ├── DetailPage.jsx     # 作品詳細・レビュー（CRUD）
-│   │   ├── MyListPage.jsx     # マイリスト（タブ・並び替え・絞り込み）
-│   │   ├── BackupSection.jsx  # バックアップの操作画面
-│   │   └── StatsPage.jsx      # 統計ダッシュボード（グラフ）
+│   │   ├── SearchPage.tsx     # 作品検索
+│   │   ├── DetailPage.tsx     # 作品詳細・レビュー（CRUD）
+│   │   ├── MyListPage.tsx     # マイリスト（タブ・並び替え・絞り込み）
+│   │   ├── BackupSection.tsx  # バックアップの操作画面
+│   │   └── StatsPage.tsx      # 統計ダッシュボード（グラフ）
 │   └── test/
-│       └── setup.js           # テストの共通設定
+│       ├── setup.ts           # テストの共通設定
+│       └── factories.ts       # テスト用データを作る関数
 ├── .env.example               # 環境変数のサンプル
 ├── index.html
-├── vite.config.js
+├── tsconfig.json              # TypeScript の設定
+├── vite.config.ts
 └── package.json
 ```
 
-※ テストファイル（`*.test.js` / `*.test.jsx`）は、対象ファイルと同じフォルダに置いています。
+※ テストファイル（`*.test.ts` / `*.test.tsx`）は、対象ファイルと同じフォルダに置いています。
 
 ---
 
@@ -236,6 +248,7 @@ npm run dev
 |---|---|
 | `npm run dev` | 開発サーバーを起動 |
 | `npm test` | テストを実行 |
+| `npm run typecheck` | TypeScript の型チェック |
 | `npm run lint` | ESLint で静的解析 |
 | `npm run build` | 本番用にビルド |
 
@@ -247,6 +260,7 @@ npm run dev
 
 | | 1作目：6th Man | 2作目：WatchLog |
 |---|---|---|
+| 言語 | JavaScript | TypeScript（strict モード） |
 | 構成 | Vanilla JS（1ファイル） | React（画面・API・データ層に分割） |
 | データ | 自前で定義 | 外部API（TMDB） |
 | 画面遷移 | JSで表示切替 | React Router（SPA） |
@@ -254,7 +268,7 @@ npm run dev
 | テスト | なし | Vitest + React Testing Library（59件） |
 | 公開 | GitHub Pages（静的） | GitHub Actions による CI/CD で自動公開 |
 
-1作目でHTML/CSS/JavaScriptの基礎を固め、2作目でReact・外部API連携・コンポーネント設計に挑戦しました。
+1作目でHTML/CSS/JavaScriptの基礎を固め、2作目でReact・TypeScript・外部API連携・コンポーネント設計に挑戦しました。
 さらに2作目を公開後に見直すことで、「作って終わり」ではなく**不具合を見つけて直し、テストで品質を守る**という開発の流れを経験しました。
 
 ---

@@ -5,6 +5,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import DetailPage from './DetailPage';
 import { loadItems, saveItems } from '../utils/storage';
 import { fetchDetail } from '../api/tmdb';
+import { makeItem } from '../test/factories';
+import type { MediaType } from '../types';
 
 // ------------------------------------------
 // 【解説】モジュールのモック
@@ -16,8 +18,9 @@ vi.mock('../api/tmdb', () => ({
   fetchDetail: vi.fn(),
 }));
 
-function renderDetail(type, id) {
-  fetchDetail.mockResolvedValue({
+function renderDetail(type: MediaType, id: number) {
+  // 【解説】vi.mocked(): モックにした関数を「モックの型」として扱う（mockResolvedValue などが使える）
+  vi.mocked(fetchDetail).mockResolvedValue({
     id: Number(id),
     title: type === 'movie' ? 'テスト映画' : undefined,
     name: type === 'tv' ? 'テストドラマ' : undefined,
@@ -69,7 +72,7 @@ describe('DetailPage', () => {
 
   it('同じ id のTVドラマの記録が、映画のページに混ざらない', async () => {
     saveItems([
-      { id: 1399, media_type: 'tv', title: 'ドラマ版', status: 'watched', rating: 5, review: 'ドラマの感想', tags: [] },
+      makeItem({ id: 1399, media_type: 'tv', title: 'ドラマ版', status: 'watched', rating: 5, review: 'ドラマの感想', tags: [] }),
     ]);
 
     renderDetail('movie', 1399);
@@ -83,11 +86,11 @@ describe('DetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '👁 観た' }));
     const items = loadItems();
     expect(items).toHaveLength(2);
-    expect(items.find((m) => m.media_type === 'tv').review).toBe('ドラマの感想');
+    expect(items.find((m) => m.media_type === 'tv')?.review).toBe('ドラマの感想');
   });
 
   it('作品が取得できなかったときはメッセージを表示する', async () => {
-    fetchDetail.mockRejectedValue(new Error('TMDB API エラー: 404'));
+    vi.mocked(fetchDetail).mockRejectedValue(new Error('TMDB API エラー: 404'));
     vi.spyOn(console, 'error').mockImplementation(() => {}); // ログを抑制
 
     render(
@@ -105,8 +108,8 @@ describe('DetailPage', () => {
   // 「戻る」ボタン
   // initialEntries に複数のURLを渡すと「そのページから移動してきた」状態を再現できる
   // ------------------------------------------
-  function renderWithHistory(entries) {
-    fetchDetail.mockResolvedValue({ id: 550, title: 'テスト映画', genres: [] });
+  function renderWithHistory(entries: string[]) {
+    vi.mocked(fetchDetail).mockResolvedValue({ id: 550, title: 'テスト映画', genres: [] });
     return render(
       <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
         <Routes>

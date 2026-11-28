@@ -1,26 +1,38 @@
 // ============================================
-// SearchPage.jsx - 作品検索ページ
+// SearchPage.tsx - 作品検索ページ
 //
 // 【解説】props（プロップス）
-// 親コンポーネント（App.jsx）から渡されたデータを
+// 親コンポーネント（App.tsx）から渡されたデータを
 // 「props」として受け取ります。
 // これにより、ページ移動しても検索結果が消えません。
 // ============================================
 
 import { useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { searchMulti, IMG_URL } from '../api/tmdb';
-// ↑ TMDB との通信は api/tmdb.js にまとめてある
+import type { TitleSearchResult } from '../api/tmdb';
+// ↑ TMDB との通信は api/tmdb.ts にまとめてある
 
 // ------------------------------------------
 // 【解説】props の受け取り方
 //
 // function SearchPage({ query, setQuery, ... })
-// この {} の中身が、App.jsx から渡された値です。
-// App.jsx で <SearchPage query={searchQuery} ... /> と書くと、
+// この {} の中身が、App.tsx から渡された値です。
+// App.tsx で <SearchPage query={searchQuery} ... /> と書くと、
 // ここで query として使えます。
+// 受け取る値の型は SearchPageProps で定義しています。
 // ------------------------------------------
-function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched }) {
+interface SearchPageProps {
+  query: string;
+  setQuery: (query: string) => void;
+  movies: TitleSearchResult[];
+  setMovies: (movies: TitleSearchResult[]) => void;
+  searched: boolean;
+  setSearched: (searched: boolean) => void;
+}
+
+function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched }: SearchPageProps) {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -42,7 +54,7 @@ function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched 
     setLoading(false);
   }
 
-  function handleKeyDown(e) {
+  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       handleSearch();
     }
@@ -112,7 +124,7 @@ function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched 
                   {(movie.release_date || movie.first_air_date || '').substring(0, 4) || '---'}
                   {movie.media_type === 'tv' && ' (TV)'}
                 </div>
-                {movie.vote_average > 0 && (
+                {movie.vote_average !== undefined && movie.vote_average > 0 && (
                   <div className="movie-card-rating">
                     ★ {movie.vote_average.toFixed(1)}
                   </div>

@@ -1,5 +1,5 @@
 // ============================================
-// MyListPage.jsx - マイリスト（視聴記録一覧）
+// MyListPage.tsx - マイリスト（視聴記録一覧）
 //
 // 【解説】
 // LocalStorage からデータを読み込んで一覧表示します。
@@ -12,14 +12,17 @@ import { useNavigate } from 'react-router-dom';
 import { IMG_URL_SMALL as IMG_URL } from '../api/tmdb';
 import { loadItems, saveItems } from '../utils/storage';
 import { SORT_OPTIONS, TYPE_OPTIONS, sortItems, filterItems, collectTags } from '../utils/listOptions';
+import type { SortKey, MediaTypeFilter } from '../utils/listOptions';
 import BackupSection from './BackupSection';
+import type { MessageType } from './BackupSection';
+import type { WatchItem, WatchStatus } from '../types';
 
 function MyListPage() {
-  const [tab, setTab] = useState('watched'); // 'watched' or 'watchlist'
-  const [sortKey, setSortKey] = useState('savedAt'); // 並び替え
-  const [mediaType, setMediaType] = useState('all'); // 種類の絞り込み
-  const [tagFilter, setTagFilter] = useState(null); // タグの絞り込み（null = なし）
-  const [toast, setToast] = useState(null); // { text, type }
+  const [tab, setTab] = useState<WatchStatus>('watched');
+  const [sortKey, setSortKey] = useState<SortKey>('savedAt'); // 並び替え
+  const [mediaType, setMediaType] = useState<MediaTypeFilter>('all'); // 種類の絞り込み
+  const [tagFilter, setTagFilter] = useState<string | null>(null); // タグの絞り込み（null = なし）
+  const [toast, setToast] = useState<{ text: string; type: MessageType } | null>(null);
   const navigate = useNavigate();
 
   // ------------------------------------------
@@ -49,7 +52,7 @@ function MyListPage() {
   const isFiltered = mediaType !== 'all' || tagFilter !== null;
 
   // タブを切り替えたら、タブごとに違うタグの絞り込みは解除する
-  function changeTab(nextTab) {
+  function changeTab(nextTab: WatchStatus) {
     setTab(nextTab);
     setTagFilter(null);
   }
@@ -60,20 +63,20 @@ function MyListPage() {
   }
 
   // バックアップの読み込みで記録が変わったとき
-  function handleImport(items) {
+  function handleImport(items: WatchItem[]) {
     saveItems(items);
     setAllItems(items);
     resetFilters();
   }
 
   // トースト通知（3秒後に自動で消える）
-  function showMessage(text, type = 'success') {
+  function showMessage(text: string, type: MessageType = 'success') {
     setToast({ text, type });
     setTimeout(() => setToast(null), 3000);
   }
 
   // 星を文字列で生成
-  function starsText(rating) {
+  function starsText(rating: number) {
     if (!rating) return '';
     return '★'.repeat(rating) + '☆'.repeat(5 - rating);
   }
@@ -120,7 +123,8 @@ function MyListPage() {
 
             <label className="sort-select">
               <span>並び替え</span>
-              <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
+              <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
+                {/* ↑ as SortKey: option の value は SORT_OPTIONS から作っているので SortKey だと分かっている */}
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}

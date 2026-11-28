@@ -7,7 +7,7 @@ import { searchMulti, fetchDetail } from './tmdb';
 // API の利用回数を消費したりします。
 // vi.stubGlobal で fetch を「決まった値を返す偽物」に差し替えます。
 // ------------------------------------------
-function mockFetch(body, { ok = true, status = 200 } = {}) {
+function mockFetch(body: unknown, { ok = true, status = 200 }: { ok?: boolean; status?: number } = {}) {
   const fetchMock = vi.fn().mockResolvedValue({
     ok,
     status,

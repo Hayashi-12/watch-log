@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { sortItems, filterItems, collectTags } from './listOptions';
+import { makeItem } from '../test/factories';
+import type { WatchItem } from '../types';
 
-const items = [
-  { id: 1, media_type: 'movie', title: 'いぬ', rating: 3, release_date: '2001-07-20', savedAt: '2025-01-01T00:00:00Z', tags: ['泣ける'] },
-  { id: 2, media_type: 'tv', title: 'あめ', rating: 5, release_date: '2019-04-01', savedAt: '2025-03-01T00:00:00Z', tags: ['泣ける', '一気見'] },
-  { id: 3, title: 'うみ', rating: 0, release_date: '', savedAt: '2025-02-01T00:00:00Z' }, // media_type なし（古いデータ）
+const items: WatchItem[] = [
+  makeItem({ id: 1, media_type: 'movie', title: 'いぬ', rating: 3, release_date: '2001-07-20', savedAt: '2025-01-01T00:00:00Z', tags: ['泣ける'] }),
+  makeItem({ id: 2, media_type: 'tv', title: 'あめ', rating: 5, release_date: '2019-04-01', savedAt: '2025-03-01T00:00:00Z', tags: ['泣ける', '一気見'] }),
+  makeItem({ id: 3, title: 'うみ', rating: 0, release_date: '', savedAt: '2025-02-01T00:00:00Z' }), // media_type なし（古いデータ）
 ];
 
-const ids = (list) => list.map((m) => m.id);
+const ids = (list: WatchItem[]) => list.map((m) => m.id);
 
 describe('sortItems', () => {
   it('保存日が新しい順（初期値）', () => {
@@ -20,8 +22,8 @@ describe('sortItems', () => {
 
   it('評価が同じなら保存日が新しい順', () => {
     const same = [
-      { id: 1, rating: 4, savedAt: '2025-01-01T00:00:00Z' },
-      { id: 2, rating: 4, savedAt: '2025-05-01T00:00:00Z' },
+      makeItem({ id: 1, rating: 4, savedAt: '2025-01-01T00:00:00Z' }),
+      makeItem({ id: 2, rating: 4, savedAt: '2025-05-01T00:00:00Z' }),
     ];
     expect(ids(sortItems(same, 'rating'))).toEqual([2, 1]);
   });
@@ -69,6 +71,6 @@ describe('collectTags', () => {
   });
 
   it('タグが無ければ空配列', () => {
-    expect(collectTags([{ id: 1 }])).toEqual([]);
+    expect(collectTags([makeItem({ id: 1 })])).toEqual([]);
   });
 });

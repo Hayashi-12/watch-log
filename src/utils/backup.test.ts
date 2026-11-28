@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createBackup, backupFileName, parseBackup, mergeItems } from './backup';
+import { makeItem } from '../test/factories';
+import type { WatchItem } from '../types';
 
-const item = { id: 550, media_type: 'movie', title: 'テスト映画', status: 'watched', rating: 4, review: '良かった', tags: ['名作'] };
+const item: WatchItem = { id: 550, media_type: 'movie', title: 'テスト映画', status: 'watched', rating: 4, review: '良かった', tags: ['名作'] };
 
 describe('createBackup / parseBackup', () => {
   it('書き出したデータをそのまま読み込める', () => {
@@ -65,12 +67,12 @@ describe('backupFileName', () => {
 describe('mergeItems', () => {
   it('新しい作品は追加、同じ作品（id + media_type）は上書き', () => {
     const current = [
-      { id: 1, media_type: 'movie', review: '古い感想' },
-      { id: 2, media_type: 'movie', review: 'そのまま' },
+      makeItem({ id: 1, media_type: 'movie', review: '古い感想' }),
+      makeItem({ id: 2, media_type: 'movie', review: 'そのまま' }),
     ];
     const imported = [
-      { id: 1, media_type: 'movie', review: '新しい感想' },
-      { id: 1, media_type: 'tv', review: '同じIDのドラマ' },
+      makeItem({ id: 1, media_type: 'movie', review: '新しい感想' }),
+      makeItem({ id: 1, media_type: 'tv', review: '同じIDのドラマ' }),
     ];
 
     const result = mergeItems(current, imported);

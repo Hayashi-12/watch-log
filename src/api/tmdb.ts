@@ -1,5 +1,5 @@
 // ============================================
-// tmdb.js - TMDB API との通信をまとめたモジュール
+// tmdb.ts - TMDB API との通信をまとめたモジュール
 //
 // 【解説】なぜ1ファイルにまとめるのか
 // 以前は API キーや URL を各ページに直接書いていたため、
@@ -19,6 +19,9 @@
 //   TMDB の v3 キーは閲覧用途のため、この運用で問題ありません。
 // ============================================
 
+import type { MediaType, SearchResult, TitleDetail } from '../types';
+// ↑ import type: 型だけを読み込む書き方（実行時のコードには含まれない）
+
 const BASE_URL = 'https://api.themoviedb.org/3';
 
 // 画像のURL（サイズごと）
@@ -34,7 +37,10 @@ export const IMG_URL_SMALL = 'https://image.tmdb.org/t/p/w200';
 // そのため response.ok（ステータスが 200〜299 なら true）を確認し、
 // エラーなら throw して呼び出し側の catch に任せます。
 // ------------------------------------------
-async function request(path, params = {}) {
+// 【解説】ジェネリクス <T>
+// request<SearchResponse>(...) のように呼ぶと、戻り値が SearchResponse 型になる。
+// 「どんな形のデータが返ってくるか」を呼び出し側で指定できる仕組みです。
+async function request<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
   // ↑ 関数の中で読むことで、テスト時にキーを差し替えられる
   if (!API_KEY) {
@@ -55,18 +61,27 @@ async function request(path, params = {}) {
     throw new Error(`TMDB API エラー: ${response.status}`);
   }
 
-  return response.json();
+  return response.json() as Promise<T>;
 }
 
+interface SearchResponse {
+  results?: SearchResult[];
+}
+
+// 映画・ドラマだけに絞り込んだ検索結果の型
+export type TitleSearchResult = SearchResult & { media_type: MediaType };
+
 // 映画・TVドラマをまとめて検索（人物などは除外）
-export async function searchMulti(keyword) {
-  const data = await request('/search/multi', { query: keyword });
+export async function searchMulti(keyword: string): Promise<TitleSearchResult[]> {
+  const data = await request<SearchResponse>('/search/multi', { query: keyword });
   return (data.results || []).filter(
-    (item) => item.media_type === 'movie' || item.media_type === 'tv'
+    // 【解説】型ガード（item is ...）
+    // この条件が true なら item は TitleSearchResult だと TypeScript に伝える
+    (item): item is TitleSearchResult => item.media_type === 'movie' || item.media_type === 'tv'
   );
 }
 
 // 作品の詳細を取得（type: 'movie' または 'tv'）
-export function fetchDetail(type, id) {
-  return request(`/${type}/${id}`);
+export function fetchDetail(type: MediaType, id: string | number): Promise<TitleDetail> {
+  return request<TitleDetail>(`/${type}/${id}`);
 }
