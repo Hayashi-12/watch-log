@@ -19,7 +19,6 @@
 //   TMDB の v3 キーは閲覧用途のため、この運用で問題ありません。
 // ============================================
 
-const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = 'https://api.themoviedb.org/3';
 
 // 画像のURL（サイズごと）
@@ -36,6 +35,8 @@ export const IMG_URL_SMALL = 'https://image.tmdb.org/t/p/w200';
 // エラーなら throw して呼び出し側の catch に任せます。
 // ------------------------------------------
 async function request(path, params = {}) {
+  const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
+  // ↑ 関数の中で読むことで、テスト時にキーを差し替えられる
   if (!API_KEY) {
     throw new Error('TMDB の API キーが設定されていません（.env.local を確認してください）');
   }

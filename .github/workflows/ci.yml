@@ -1,0 +1,23 @@
+# main への push とプルリクエストのたびに、lint・テスト・ビルドを自動実行する
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_TMDB_API_KEY: dummy # ビルド確認用（デプロイは手元の npm run deploy で行う）

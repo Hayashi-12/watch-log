@@ -11,30 +11,9 @@ import { useParams } from 'react-router-dom';
 // ↑ useParams: URLの :type と :id 部分を取得するフック
 //   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
 import { fetchDetail, IMG_URL } from '../api/tmdb';
-import { loadItems, saveItems } from '../utils/storage';
-
-// ------------------------------------------
-// 【解説】作品の照合は「id + media_type」で行う
-//
-// TMDB では映画とTVドラマのIDが別々に採番されているため、
-// 同じ id（例: 1399）の映画とドラマが存在しえます。
-// id だけで探すと別作品の記録を上書きしてしまうので、
-// media_type もあわせて比較します。
-// ※TV対応前に保存した古いデータには media_type が無いため、
-//   その場合は 'movie' とみなします。
-//
-// コンポーネントの外に置いた「純粋な関数」（引数だけで結果が決まる）
-// なので、useEffect の中から呼んでも依存配列に入れる必要がありません。
-// ------------------------------------------
-function isSameItem(m, id, type) {
-  return String(m.id) === String(id) && (m.media_type || 'movie') === type;
-}
-
-// LocalStorageから、この作品の保存済みデータを探す（なければundefined）
-function findSavedItem(id, type) {
-  const saved = loadItems();
-  return saved.find((m) => isSameItem(m, id, type));
-}
+import { loadItems, saveItems, isSameItem, findSavedItem } from '../utils/storage';
+// ↑ isSameItem / findSavedItem はコンポーネントの外で定義した「純粋な関数」。
+//   useEffect の中から呼んでも依存配列に入れる必要がありません。
 
 function DetailPage() {
   const { type, id } = useParams();

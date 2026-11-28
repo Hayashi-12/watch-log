@@ -14,10 +14,13 @@ cp .env.example .env.local   # 初回のみ。VITE_TMDB_API_KEY に TMDB のキ�
 npm run dev      # http://localhost:5173/watch-log/
 npm run build    # dist/ に出力（postbuild で 404.html も生成）
 npm run lint     # ESLint（エラー0件を維持する）
+npm test         # Vitest（1回実行）。npm run test:watch で監視モード
 npm run deploy   # build → gh-pages ブランチへ公開（GitHub Pages）
 ```
 
-テストは未導入。
+テストは Vitest + React Testing Library（環境は jsdom、設定は `vite.config.js` の `test`、共通設定は `src/test/setup.js`）。
+テストファイルは対象の隣に `*.test.js(x)` で置く。TMDB 通信は `vi.stubGlobal('fetch')` または `vi.mock('../api/tmdb')` でモックし、実 API は叩かない。
+GitHub Actions（`.github/workflows/ci.yml`）で push / PR ごとに lint・test・build を実行する。
 
 ## 技術スタック
 
@@ -33,7 +36,7 @@ src/
 ├── api/
 │   └── tmdb.js              # TMDB API 通信（APIキーは環境変数から）
 ├── utils/
-│   └── storage.js           # LocalStorage の読み書き（loadItems / saveItems）
+│   └── storage.js           # LocalStorage の読み書き・作品の照合（loadItems / saveItems / isSameItem / findSavedItem）
 └── components/
     ├── SearchPage.jsx       # TMDB /search/multi で検索（movie と tv のみ表示）
     ├── DetailPage.jsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
@@ -76,7 +79,7 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 
 ## 把握している課題（アップデート候補）
 
-- テスト未導入。
+- 現在なし（README の書き直しが次の予定）
 
 ## README
 

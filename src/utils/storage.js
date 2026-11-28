@@ -25,3 +25,22 @@ export function loadItems() {
 export function saveItems(items) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 }
+
+// ------------------------------------------
+// 【解説】作品の照合は「id + media_type」で行う
+//
+// TMDB では映画とTVドラマのIDが別々に採番されているため、
+// 同じ id（例: 1399）の映画とドラマが存在しえます。
+// id だけで探すと別作品の記録を上書きしてしまうので、
+// media_type もあわせて比較します。
+// ※TV対応前に保存した古いデータには media_type が無いため、
+//   その場合は 'movie' とみなします。
+// ------------------------------------------
+export function isSameItem(item, id, type) {
+  return String(item.id) === String(id) && (item.media_type || 'movie') === type;
+}
+
+// 指定した作品の保存済みデータを探す（なければundefined）
+export function findSavedItem(id, type) {
+  return loadItems().find((item) => isSameItem(item, id, type));
+}
