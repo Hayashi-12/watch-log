@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import DetailPage from './DetailPage';
@@ -49,9 +49,12 @@ describe('DetailPage', () => {
   it('「観た」を押すと media_type 付きで LocalStorage に保存される', async () => {
     renderDetail('tv', 1399);
 
-    await userEvent.click(await screen.findByRole('button', { name: '👁 観た' }));
+    const watchedButton = await screen.findByRole('button', { name: '観た' });
+    expect(watchedButton).toHaveAttribute('aria-pressed', 'false');
 
-    expect(screen.getByRole('button', { name: '✓ 観た' })).toBeInTheDocument();
+    await userEvent.click(watchedButton);
+
+    expect(watchedButton).toHaveAttribute('aria-pressed', 'true');
     expect(loadItems()).toMatchObject([
       { id: 1399, media_type: 'tv', title: 'テストドラマ', status: 'watched' },
     ]);
@@ -61,12 +64,14 @@ describe('DetailPage', () => {
     renderDetail('movie', 550);
     await screen.findByRole('heading', { name: 'テスト映画' });
 
-    const stars = screen.getAllByRole('button', { name: '★' });
-    await userEvent.click(stars[3]); // 4つ目の星 = ★4
-    await userEvent.type(screen.getByPlaceholderText('感想を書いてみよう...'), '面白かった');
+    await userEvent.click(screen.getByRole('radio', { name: '4つ星' }));
+    expect(screen.getByRole('radio', { name: '4つ星' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '5つ星' })).toHaveAttribute('aria-checked', 'false');
+
+    await userEvent.type(screen.getByLabelText('感想'), '面白かった');
     await userEvent.click(screen.getByRole('button', { name: '保存する' }));
 
-    expect(screen.getByText('✓ 保存しました！')).toBeInTheDocument();
+    expect(screen.getByText('保存しました')).toBeInTheDocument();
     expect(loadItems()[0]).toMatchObject({ rating: 4, review: '面白かった', status: 'watched' });
   });
 
@@ -79,11 +84,11 @@ describe('DetailPage', () => {
     await screen.findByRole('heading', { name: 'テスト映画' });
 
     // 映画のページなので未記録の状態で表示される
-    expect(screen.getByRole('button', { name: '👁 観た' })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('感想を書いてみよう...')).toHaveValue('');
+    expect(screen.getByRole('button', { name: '観た' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('感想')).toHaveValue('');
 
     // 映画を「観た」にしても、ドラマの記録は上書きされず両方残る
-    await userEvent.click(screen.getByRole('button', { name: '👁 観た' }));
+    await userEvent.click(screen.getByRole('button', { name: '観た' }));
     const items = loadItems();
     expect(items).toHaveLength(2);
     expect(items.find((m) => m.media_type === 'tv')?.review).toBe('ドラマの感想');
@@ -121,27 +126,69 @@ describe('DetailPage', () => {
     );
   }
 
-  it('アプリ内から来た場合、「← 戻る」で前のページに戻る', async () => {
+  it('アプリ内から来た場合、「戻る」で前のページに戻る', async () => {
     renderWithHistory(['/mylist', '/detail/movie/550']);
 
-    await userEvent.click(await screen.findByRole('button', { name: '← 戻る' }));
+    await userEvent.click(await screen.findByRole('button', { name: '戻る' }));
 
     expect(screen.getByText('マイリストページ')).toBeInTheDocument();
   });
 
-  it('URLを直接開いた場合、「← 戻る」でアプリの外ではなく検索ページに移動する', async () => {
+  it('URLを直接開いた場合、「戻る」でアプリの外ではなく検索ページに移動する', async () => {
     renderWithHistory(['/detail/movie/550']);
 
-    await userEvent.click(await screen.findByRole('button', { name: '← 戻る' }));
+    await userEvent.click(await screen.findByRole('button', { name: '戻る' }));
 
     expect(screen.getByText('検索ページ')).toBeInTheDocument();
   });
 
-  it('「🏠 検索に戻る」はどこから来ても検索ページに移動する', async () => {
-    renderWithHistory(['/mylist', '/detail/movie/550']);
+  // ------------------------------------------
+  // タグ入力
+  // ------------------------------------------
+  it('Enter でタグを追加し、× で削除できる', async () => {
+    renderDetail('movie', 550);
+    const input = await screen.findByLabelText('タグ');
 
-    await userEvent.click(await screen.findByRole('button', { name: '🏠 検索に戻る' }));
+    await userEvent.type(input, '泣ける{Enter}');
+    expect(screen.getByText('泣ける')).toBeInTheDocument();
+    expect(input).toHaveValue('');
 
-    expect(screen.getByText('検索ページ')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'タグ「泣ける」を削除' }));
+    expect(screen.queryByText('泣ける')).not.toBeInTheDocument();
+  });
+
+  it('日本語の変換中に押した Enter ではタグを追加しない', async () => {
+    renderDetail('movie', 550);
+    const input = await screen.findByLabelText('タグ');
+
+    fireEvent.change(input, { target: { value: 'なける' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true }); // 変換を確定する Enter
+
+    expect(input).toHaveValue('なける');
+    expect(screen.queryByRole('button', { name: /タグ「.*」を削除/ })).not.toBeInTheDocument();
+  });
+
+  it('同じ星をもう一度押すと評価を取り消せる', async () => {
+    renderDetail('movie', 550);
+    const star = await screen.findByRole('radio', { name: '3つ星' });
+
+    await userEvent.click(star);
+    expect(star).toHaveAttribute('aria-checked', 'true');
+
+    await userEvent.click(star);
+    expect(star).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('不正なURL（種類が movie / tv 以外）では通信せずに「見つかりません」と表示する', () => {
+    render(
+      <MemoryRouter initialEntries={['/detail/abc/1']}>
+        <Routes>
+          <Route path="/detail/:type/:id" element={<DetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('作品が見つかりませんでした')).toBeInTheDocument();
+    expect(fetchDetail).not.toHaveBeenCalled();
   });
 });

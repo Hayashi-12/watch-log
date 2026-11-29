@@ -11,7 +11,13 @@ import type { KeyboardEvent } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 // ↑ useParams: URLの :type と :id 部分を取得するフック
 //   例: /detail/movie/550 → useParams() → { type: 'movie', id: '550' }
-import { fetchDetail, IMG_URL } from '../api/tmdb';
+import {
+  ChevronLeft, Eye, Bookmark, Check, Star, Calendar, Clock, Tv, Film, X, SearchX,
+} from 'lucide-react';
+import { fetchDetail, IMG_URL, IMG_URL_BACKDROP } from '../api/tmdb';
+import EmptyState from './ui/EmptyState';
+import Spinner from './ui/Spinner';
+import Toast from './ui/Toast';
 import { loadItems, saveItems, isSameItem, findSavedItem } from '../utils/storage';
 // ↑ isSameItem / findSavedItem はコンポーネントの外で定義した「純粋な関数」。
 //   useEffect の中から呼んでも依存配列に入れる必要がありません。
@@ -20,9 +26,12 @@ import type { MediaType, TitleDetail, WatchItem, WatchStatus } from '../types';
 // 作品が見つからないときの表示
 function NotFound() {
   return (
-    <div className="empty-state">
-      <div className="empty-state-icon">😢</div>
-      <h3>作品が見つかりませんでした</h3>
+    <div className="page">
+      <EmptyState
+        icon={<SearchX size={30} />}
+        title="作品が見つかりませんでした"
+        message="URL が正しいか確認してください"
+      />
     </div>
   );
 }
@@ -197,7 +206,7 @@ function DetailContent({ type, id }: DetailContentProps) {
       saveMovie(status, rating, review, tags);
     }
     // トースト通知を表示（2秒後に自動で消える）
-    setToast('✓ 保存しました！');
+    setToast('保存しました');
     setTimeout(() => setToast(''), 2000);
   }
 
@@ -212,8 +221,15 @@ function DetailContent({ type, id }: DetailContentProps) {
   }
 
   // タグを追加（Enterキーで）
+  // ------------------------------------------
+  // 【解説】日本語入力（IME）への対応
+  // 漢字に変換するときの Enter でもタグが追加されてしまわないよう、
+  // 変換中（isComposing が true）の Enter は無視します。
+  // ------------------------------------------
   function handleTagKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && tagInput.trim()) {
+      e.preventDefault();
       if (!tags.includes(tagInput.trim())) {
         setTags([...tags, tagInput.trim()]);
         // ↑ スプレッド構文: 既存の配列を展開して新要素を追加
@@ -246,31 +262,31 @@ function DetailContent({ type, id }: DetailContentProps) {
     }
   }
 
-  // ★の表示
+  // ------------------------------------------
+  // 【解説】星評価のアクセシビリティ
+  // role="radiogroup" と role="radio" を使うと、読み上げソフトが
+  // 「評価、5つのうち4つ目を選択中」のように正しく伝えてくれます。
+  // もう一度同じ星を押すと評価を取り消せるようにしています。
+  // ------------------------------------------
   function renderStars() {
-    const stars = [];
-    for (let i = 1; i <= 5; i++) {
-      stars.push(
-        <button
-          key={i}
-          className={`star-btn ${i <= rating ? 'filled' : ''}`}
-          onClick={() => setRating(i)}
-        >
-          ★
-        </button>
-      );
-    }
-    return stars;
+    return [1, 2, 3, 4, 5].map((i) => (
+      <button
+        key={i}
+        type="button"
+        role="radio"
+        aria-checked={i <= rating}
+        aria-label={`${i}つ星`}
+        className="star-btn"
+        onClick={() => setRating(rating === i ? 0 : i)}
+      >
+        <Star size={28} fill={i <= rating ? 'currentColor' : 'none'} strokeWidth={1.6} aria-hidden="true" />
+      </button>
+    ));
   }
 
   // ローディング中
   if (loading) {
-    return (
-      <div className="loading">
-        <div className="loading-spinner"></div>
-        <p>読み込み中...</p>
-      </div>
-    );
+    return <Spinner />;
   }
 
   // 作品が見つからない
@@ -280,128 +296,162 @@ function DetailContent({ type, id }: DetailContentProps) {
 
   const title = movie.title || movie.name || '';
   const releaseDate = movie.release_date || movie.first_air_date;
+  // 背景画像が無い作品は、ポスターを背景代わりに使う
+  const heroImage = movie.backdrop_path
+    ? `${IMG_URL_BACKDROP}${movie.backdrop_path}`
+    : movie.poster_path
+      ? `${IMG_URL}${movie.poster_path}`
+      : null;
 
   return (
-    <div className="fade-in">
-      {/* 戻るボタン */}
-      <button className="btn-back" onClick={handleBack}>
-        ← 戻る
-      </button>
+    <div className="page">
+      {/* 背景画像（Apple TV アプリ風） */}
+      <div className="detail-hero">
+        {heroImage && <img src={heroImage} alt="" />}
+        <button className="nav-back pressable" onClick={handleBack}>
+          <ChevronLeft size={22} strokeWidth={2.4} aria-hidden="true" />
+          戻る
+        </button>
+      </div>
 
       {/* 作品情報 */}
-      <div className="detail-top">
-        {movie.poster_path ? (
-          <img
-            className="detail-poster"
-            src={`${IMG_URL}${movie.poster_path}`}
-            alt={title}
-          />
-        ) : (
-          <div className="detail-poster" style={{
-            width: 180, height: 270, background: 'var(--bg-secondary)',
-            borderRadius: 'var(--radius)', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', fontSize: 48
-          }}>
-            🎬
-          </div>
-        )}
+      <div className="detail-header">
+        <div className="detail-poster poster">
+          {movie.poster_path ? (
+            <img src={`${IMG_URL}${movie.poster_path}`} alt={`${title} のポスター`} />
+          ) : (
+            <Film size={40} aria-hidden="true" />
+          )}
+        </div>
 
         <div className="detail-info">
-          <h1>{title}</h1>
+          <h1 className="detail-title">{title}</h1>
           <div className="detail-meta">
             {releaseDate && (
-              <span>📅 {releaseDate.substring(0, 4)}</span>
+              <span><Calendar size={14} aria-hidden="true" />{releaseDate.substring(0, 4)}</span>
             )}
             {/* 【解説】(値 ?? 0) > 0: 値が undefined なら 0 として比較する */}
-            {(movie.runtime ?? 0) > 0 && <span>⏱ {movie.runtime}分</span>}
+            {(movie.runtime ?? 0) > 0 && (
+              <span><Clock size={14} aria-hidden="true" />{movie.runtime}分</span>
+            )}
             {(movie.number_of_seasons ?? 0) > 0 && (
-              <span>📺 シーズン{movie.number_of_seasons}</span>
+              <span><Tv size={14} aria-hidden="true" />シーズン{movie.number_of_seasons}</span>
             )}
             {movie.vote_average !== undefined && movie.vote_average > 0 && (
-              <span className="detail-rating">★ {movie.vote_average.toFixed(1)}</span>
+              <span className="detail-rating">
+                <Star size={14} fill="currentColor" aria-hidden="true" />
+                <span aria-label={`TMDB 評価 ${movie.vote_average.toFixed(1)}`}>
+                  {movie.vote_average.toFixed(1)}
+                </span>
+              </span>
             )}
           </div>
 
           {/* ジャンル表示 */}
           {movie.genres && movie.genres.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+            <ul className="pill-list" aria-label="ジャンル">
               {movie.genres.map((g) => (
-                <span key={g.id} className="tag">{g.name}</span>
+                <li key={g.id} className="pill">{g.name}</li>
               ))}
-            </div>
+            </ul>
           )}
+        </div>
+      </div>
 
-          <p className="detail-overview">{movie.overview || 'あらすじ情報がありません'}</p>
+      {/* アクションボタン（aria-pressed で「記録済みかどうか」を伝える） */}
+      <div className="detail-actions">
+        <button
+          className={`btn pressable ${status === 'watched' ? 'btn-filled' : 'btn-gray'}`}
+          aria-pressed={status === 'watched'}
+          onClick={handleWatched}
+        >
+          {status === 'watched'
+            ? <Check size={18} strokeWidth={2.6} aria-hidden="true" />
+            : <Eye size={18} aria-hidden="true" />}
+          観た
+        </button>
+        <button
+          className={`btn pressable ${status === 'watchlist' ? 'btn-filled' : 'btn-gray'}`}
+          aria-pressed={status === 'watchlist'}
+          onClick={handleWatchlist}
+        >
+          {status === 'watchlist'
+            ? <Check size={18} strokeWidth={2.6} aria-hidden="true" />
+            : <Bookmark size={18} aria-hidden="true" />}
+          観たい
+        </button>
+      </div>
 
-          {/* アクションボタン */}
-          <div className="detail-actions">
-            <button
-              className={`btn-watched ${status === 'watched' ? 'recorded' : ''}`}
-              onClick={handleWatched}
-            >
-              {status === 'watched' ? '✓ 観た' : '👁 観た'}
-            </button>
-            <button
-              className={`btn-watchlist ${status === 'watchlist' ? 'recorded' : ''}`}
-              onClick={handleWatchlist}
-            >
-              {status === 'watchlist' ? '✓ 観たい' : '+ 観たい'}
+      <p className="detail-overview">{movie.overview || 'あらすじ情報がありません'}</p>
+
+      {/* レビュー */}
+      <section className="group" aria-labelledby="review-heading">
+        <h2 className="group-title" id="review-heading">レビュー</h2>
+        <div className="group-card review-card">
+          <div className="field">
+            <span className="field-label" id="rating-label">評価</span>
+            <div className="star-rating" role="radiogroup" aria-labelledby="rating-label">
+              {renderStars()}
+            </div>
+          </div>
+
+          <div className="field">
+            <label className="field-label" htmlFor="review-text">感想</label>
+            <textarea
+              id="review-text"
+              className="textarea"
+              placeholder="感想を書いてみよう…"
+              value={review}
+              onChange={(e) => setReview(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label className="field-label" htmlFor="tag-input">タグ</label>
+            <div className="tags-input-wrap">
+              {tags.map((tag) => (
+                <span key={tag} className="tag">
+                  {tag}
+                  <button
+                    type="button"
+                    className="tag-remove"
+                    onClick={() => removeTag(tag)}
+                    aria-label={`タグ「${tag}」を削除`}
+                  >
+                    <X size={14} strokeWidth={2.5} aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+              <input
+                id="tag-input"
+                className="tag-input"
+                type="text"
+                enterKeyHint="done"
+                placeholder="「泣ける」など入力して Enter"
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={handleTagKeyDown}
+              />
+            </div>
+          </div>
+
+          <div className="review-actions">
+            {rating > 0 || review ? (
+              <button type="button" className="btn-plain destructive" onClick={handleDeleteReview}>
+                レビューを削除
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" className="btn btn-filled pressable" onClick={handleSaveReview}>
+              保存する
             </button>
           </div>
         </div>
-      </div>
-
-      {/* レビューセクション */}
-      <div className="review-section">
-        <h3>📝 レビュー</h3>
-
-        {/* 星評価 */}
-        <div className="star-rating">{renderStars()}</div>
-
-        {/* 感想入力 */}
-        <textarea
-          className="review-textarea"
-          placeholder="感想を書いてみよう..."
-          value={review}
-          onChange={(e) => setReview(e.target.value)}
-        />
-
-        {/* タグ */}
-        <div className="tags-input-wrap">
-          {tags.map((tag) => (
-            <span key={tag} className="tag">
-              {tag}
-              <button className="tag-remove" onClick={() => removeTag(tag)}>×</button>
-            </span>
-          ))}
-          <input
-            className="tag-input"
-            type="text"
-            placeholder="タグ追加..."
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={handleTagKeyDown}
-          />
-        </div>
-
-        {/* 保存・削除・ホームボタン */}
-        <div className="review-actions">
-          <button className="btn-save-review" onClick={handleSaveReview}>
-            保存する
-          </button>
-          <button className="btn-back" onClick={() => navigate('/')} style={{ margin: 0 }}>
-            🏠 検索に戻る
-          </button>
-          {(rating > 0 || review) && (
-            <button className="btn-delete-review" onClick={handleDeleteReview}>
-              レビューを削除
-            </button>
-          )}
-        </div>
-      </div>
+      </section>
 
       {/* トースト通知 */}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <Toast message={toast} />}
     </div>
   );
 }

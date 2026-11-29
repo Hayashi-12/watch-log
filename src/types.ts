@@ -66,6 +66,7 @@ export interface TitleDetail {
   vote_average?: number;
   genres?: { id: number; name: string }[];
   overview?: string;
+  backdrop_path?: string | null; // 横長の背景画像
   runtime?: number; // 映画の上映時間（分）
   number_of_seasons?: number; // ドラマのシーズン数
 }

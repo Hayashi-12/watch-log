@@ -10,18 +10,18 @@
 
 import { useRef } from 'react';
 import type { ChangeEvent } from 'react';
+import { Download, Upload, ChevronRight } from 'lucide-react';
 import { createBackup, backupFileName, parseBackup, mergeItems } from '../utils/backup';
 import type { WatchItem } from '../types';
+import type { ToastType } from './ui/Toast';
 
 // 【解説】props の型
 // 親（MyListPage）から受け取る値と関数の形を定義します。
 // 関数は「(引数: 型) => 戻り値の型」で書きます。
-export type MessageType = 'success' | 'error';
-
 interface BackupSectionProps {
   items: WatchItem[];
   onImport: (items: WatchItem[]) => void;
-  onMessage: (text: string, type?: MessageType) => void;
+  onMessage: (text: string, type?: ToastType) => void;
 }
 
 function BackupSection({ items, onImport, onMessage }: BackupSectionProps) {
@@ -46,7 +46,7 @@ function BackupSection({ items, onImport, onMessage }: BackupSectionProps) {
     link.click();
 
     URL.revokeObjectURL(url); // 使い終わったURLを解放
-    onMessage(`✓ ${items.length}件の記録を書き出しました`);
+    onMessage(`${items.length}件の記録を書き出しました`);
   }
 
   // ------------------------------------------
@@ -69,29 +69,34 @@ function BackupSection({ items, onImport, onMessage }: BackupSectionProps) {
       const { items: merged, added, updated } = mergeItems(items, imported);
       onImport(merged);
 
-      let message = `✓ 読み込みました（追加 ${added}件・上書き ${updated}件）`;
+      let message = `読み込みました（追加 ${added}件・上書き ${updated}件）`;
       if (skipped > 0) message += `／読み込めないデータ ${skipped}件はスキップ`;
       onMessage(message);
     } catch (error) {
       // 【解説】catch の error は unknown 型。Error かどうか確かめてから message を使う
       const message = error instanceof Error ? error.message : '読み込みに失敗しました';
-      onMessage(`⚠ ${message}`, 'error');
+      onMessage(message, 'error');
     }
   }
 
+  // iOS の設定画面のような「アクション行」のリスト
   return (
-    <section className="backup-section">
-      <h3>💾 データのバックアップ</h3>
-      <p>
-        記録はこのブラウザの中だけに保存されています。
-        ファイルに書き出しておくと、別の端末への移行や、データが消えたときの復元に使えます。
-      </p>
-      <div className="backup-actions">
-        <button className="btn-backup" onClick={handleExport} disabled={items.length === 0}>
-          ⬇ 書き出す
+    <section className="group" aria-labelledby="backup-heading">
+      <h2 className="group-title" id="backup-heading">バックアップ</h2>
+      <div className="group-card">
+        <button className="list-row action-row" onClick={handleExport} disabled={items.length === 0}>
+          <span className="action-row-icon blue" aria-hidden="true">
+            <Download size={17} strokeWidth={2.2} />
+          </span>
+          <span className="list-body">記録を書き出す</span>
+          <ChevronRight className="list-chevron" size={18} aria-hidden="true" />
         </button>
-        <button className="btn-backup" onClick={() => fileInputRef.current?.click()}>
-          ⬆ 読み込む
+        <button className="list-row action-row" onClick={() => fileInputRef.current?.click()}>
+          <span className="action-row-icon green" aria-hidden="true">
+            <Upload size={17} strokeWidth={2.2} />
+          </span>
+          <span className="list-body">ファイルから読み込む</span>
+          <ChevronRight className="list-chevron" size={18} aria-hidden="true" />
         </button>
         <input
           ref={fileInputRef}
@@ -102,6 +107,10 @@ function BackupSection({ items, onImport, onMessage }: BackupSectionProps) {
           data-testid="backup-file-input"
         />
       </div>
+      <p className="group-footer">
+        記録はこのブラウザの中だけに保存されています。JSON ファイルに書き出しておくと、
+        別の端末への移行や、データが消えたときの復元に使えます。
+      </p>
     </section>
   );
 }

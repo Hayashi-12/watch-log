@@ -19,16 +19,39 @@
 // 読み込み中は <Suspense> の fallback（ローディング表示）が出ます。
 // ============================================
 
-import { useState, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom';
+import { Search, ListVideo, ChartNoAxesColumn, Clapperboard } from 'lucide-react';
+// ↑ lucide: SF Symbols 風の線のアイコン。絵文字の代わりに使う
 
 import SearchPage from './components/SearchPage';
 import type { TitleSearchResult } from './api/tmdb';
 import MyListPage from './components/MyListPage';
 import DetailPage from './components/DetailPage';
+import Spinner from './components/ui/Spinner';
 const StatsPage = lazy(() => import('./components/StatsPage'));
 // ↑ 統計ページは開いたときに読み込む（コード分割）
 import './App.css';
+
+// ナビゲーションの項目（上部バーと下部タブバーで共通）
+const NAV_ITEMS = [
+  { to: '/', label: '検索', Icon: Search },
+  { to: '/mylist', label: 'マイリスト', Icon: ListVideo },
+  { to: '/stats', label: '統計', Icon: ChartNoAxesColumn },
+];
+
+// ------------------------------------------
+// 【解説】ページを移動したら一番上までスクロールする
+// SPA ではページを切り替えてもスクロール位置が残ってしまうため、
+// URL（pathname）が変わったときに先頭へ戻します。
+// ------------------------------------------
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 function App() {
   // 検索の状態をAppで管理（リフトアップ）
@@ -38,17 +61,27 @@ function App() {
 
   return (
     <BrowserRouter basename="/watch-log">
-      {/* ===== ヘッダー ===== */}
-      <header className="header">
-        <div className="logo">
-          <span className="logo-icon">🎬</span>
-          <div>Watch<span>Log</span></div>
+      <ScrollToTop />
+
+      {/* ===== 上部バー（すりガラス） ===== */}
+      <header className="navbar">
+        <div className="navbar-inner">
+          <NavLink to="/" className="brand" aria-label="WatchLog ホーム">
+            <span className="brand-icon" aria-hidden="true">
+              <Clapperboard size={17} strokeWidth={2.2} />
+            </span>
+            WatchLog
+          </NavLink>
+          {/* PC 幅のナビゲーション */}
+          <nav className="top-nav" aria-label="メインメニュー">
+            {NAV_ITEMS.map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} end={to === '/'}>
+                <Icon size={16} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
-        <nav className="nav">
-          <NavLink to="/">検索</NavLink>
-          <NavLink to="/mylist">マイリスト</NavLink>
-          <NavLink to="/stats">統計</NavLink>
-        </nav>
       </header>
 
       {/* ===== ページ本体 ===== */}
@@ -67,17 +100,22 @@ function App() {
           <Route path="/mylist" element={<MyListPage />} />
           <Route path="/detail/:type/:id" element={<DetailPage />} />
           <Route path="/stats" element={
-            <Suspense fallback={
-              <div className="loading">
-                <div className="loading-spinner"></div>
-                <p>読み込み中...</p>
-              </div>
-            }>
+            <Suspense fallback={<Spinner />}>
               <StatsPage />
             </Suspense>
           } />
         </Routes>
       </main>
+
+      {/* ===== スマホ幅の下部タブバー（iPhone アプリ風） ===== */}
+      <nav className="tab-bar" aria-label="タブ">
+        {NAV_ITEMS.map(({ to, label, Icon }) => (
+          <NavLink key={to} to={to} end={to === '/'}>
+            <Icon size={24} strokeWidth={1.8} aria-hidden="true" />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
     </BrowserRouter>
   );
 }

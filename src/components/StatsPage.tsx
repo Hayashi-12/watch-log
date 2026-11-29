@@ -4,24 +4,42 @@
 // 【解説】Recharts の使い方
 // Chart.jsはcanvasに描画しましたが、
 // RechartsはReactコンポーネントとしてグラフを書けます。
-// <BarChart>, <PieChart> などをJSXで並べるだけ。
+// <BarChart>, <Bar> などをJSXで並べるだけ。
+//
+// 【解説】グラフの種類の選び方
+// 以前はジャンル別を円グラフで表示していましたが、
+// 「どのジャンルが多いか」を比べるには、長さで比べられる横棒グラフの方が読み取りやすく、
+// ジャンルが増えても色を増やす必要がありません。
 // ============================================
 
 import { useState } from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip,
-  PieChart, Pie, Cell,
+  BarChart, Bar, XAxis, YAxis, Tooltip, LabelList,
   ResponsiveContainer
 } from 'recharts';
 // ↑ Rechartsのコンポーネントを必要な分だけインポート
+import { Film, Star, MessageSquareText, ChartNoAxesColumn } from 'lucide-react';
 import { loadItems } from '../utils/storage';
+import { useColorScheme } from '../hooks/useColorScheme';
+import PageHeader from './ui/PageHeader';
+import EmptyState from './ui/EmptyState';
 
-// 円グラフ用の色
-const COLORS = ['#E50914', '#F5C518', '#3FB950', '#1F6FEB', '#A371F7', '#F778BA', '#FFA657', '#79C0FF'];
+// ------------------------------------------
+// グラフの色（ライト／ダークで別々に用意）
+// CSS の変数は SVG の属性では使えないため、JavaScript で切り替えます。
+// バーの色は背景とのコントラストが 3:1 以上になることを確認済み。
+// ------------------------------------------
+const CHART_THEME = {
+  light: { bar: '#d7263d', text: '#000000', subText: '#6c6c70', grid: 'rgba(60,60,67,0.18)', tooltipBg: '#ffffff', cursor: 'rgba(118,118,128,0.12)' },
+  dark: { bar: '#ff6961', text: '#ffffff', subText: '#98989f', grid: 'rgba(84,84,88,0.6)', tooltipBg: '#2c2c2e', cursor: 'rgba(118,118,128,0.24)' },
+};
+
+const MAX_GENRES = 8; // ジャンルは多い順に8つまで表示
 
 function StatsPage() {
   // 「観た」作品だけを最初の表示時に読み込む（useState の遅延初期化）
   const [movies] = useState(() => loadItems().filter((m) => m.status === 'watched'));
+  const theme = CHART_THEME[useColorScheme()];
 
   // ------------------------------------------
   // 統計データの計算
@@ -34,14 +52,14 @@ function StatsPage() {
   const ratedMovies = movies.filter((m) => m.rating > 0);
   const avgRating = ratedMovies.length > 0
     ? (ratedMovies.reduce((sum, m) => sum + m.rating, 0) / ratedMovies.length).toFixed(1)
-    : '---';
+    : '–';
   // ↑ reduce: 配列を1つの値にまとめる関数
   //   例: [3, 4, 5].reduce((sum, n) => sum + n, 0) → 12
 
   // レビュー数
   const reviewCount = movies.filter((m) => m.review && m.review.trim()).length;
 
-  // ジャンル別の集計（円グラフ用）
+  // ジャンル別の集計（横棒グラフ用）
   function getGenreData() {
     const genreCounts: Record<string, number> = {};
     movies.forEach((m) => {
@@ -56,7 +74,7 @@ function StatsPage() {
     return Object.entries(genreCounts)
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
-      .slice(0, 8);
+      .slice(0, MAX_GENRES);
     // ↑ Object.entries: { a: 1, b: 2 } → [['a', 1], ['b', 2]]
   }
 
@@ -77,114 +95,136 @@ function StatsPage() {
   const genreData = getGenreData();
   const ratingData = getRatingData();
 
-  return (
-    <div className="fade-in">
-      <div className="page-header">
-        <h1>📊 視聴統計</h1>
-        <p>あなたの視聴傾向を可視化</p>
-      </div>
+  // グラフにマウスを乗せたときの吹き出しの見た目
+  const tooltipProps = {
+    cursor: { fill: theme.cursor },
+    contentStyle: {
+      background: theme.tooltipBg,
+      border: 'none',
+      borderRadius: 12,
+      boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+      color: theme.text,
+      fontSize: 13,
+    },
+    labelStyle: { color: theme.text, fontWeight: 600 },
+    itemStyle: { color: theme.subText },
+  };
 
-      {/* 統計カード */}
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-value">{totalWatched}</div>
-          <div className="stat-label">視聴作品数</div>
+  return (
+    <div className="page">
+      <PageHeader title="統計" subtitle="あなたの視聴傾向" />
+
+      {/* 統計の数字（ウィジェット風のタイル） */}
+      <div className="stat-tiles">
+        <div className="stat-tile">
+          <div className="stat-label"><Film size={14} aria-hidden="true" />視聴作品</div>
+          <div className="stat-value">{totalWatched}<span className="stat-unit">本</span></div>
         </div>
-        <div className="stat-card">
-          <div className="stat-value gold">{avgRating}</div>
-          <div className="stat-label">平均評価</div>
+        <div className="stat-tile">
+          <div className="stat-label"><Star size={14} aria-hidden="true" />平均評価</div>
+          <div className="stat-value">{avgRating}</div>
         </div>
-        <div className="stat-card">
-          <div className="stat-value">{reviewCount}</div>
-          <div className="stat-label">レビュー数</div>
+        <div className="stat-tile">
+          <div className="stat-label"><MessageSquareText size={14} aria-hidden="true" />レビュー</div>
+          <div className="stat-value">{reviewCount}<span className="stat-unit">件</span></div>
         </div>
       </div>
 
       {/* データがない場合 */}
       {totalWatched === 0 && (
-        <div className="empty-state">
-          <div className="empty-state-icon">📊</div>
-          <h3>まだデータがありません</h3>
-          <p>作品を「観た」に記録すると、ここに統計が表示されます</p>
-        </div>
+        <EmptyState
+          icon={<ChartNoAxesColumn size={30} />}
+          title="まだデータがありません"
+          message="作品を「観た」に記録すると、ここに統計が表示されます"
+        />
       )}
 
-      {/* ジャンル別 円グラフ */}
+      {/* ジャンル別 横棒グラフ */}
       {genreData.length > 0 && (
-        <div className="chart-section">
-          <h3>🎭 ジャンル別の視聴数</h3>
-          {/*
-            【解説】ResponsiveContainer
-            親要素の幅に合わせてグラフを自動リサイズする。
-            Rechartsでグラフを作る時は基本これで囲みます。
-          */}
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie
-                data={genreData}
-                cx="50%"
-                cy="50%"
-                outerRadius={100}
-                dataKey="value"
-                label={({ name, value }) => `${name} (${value})`}
-                labelLine={true}
-              >
-                {genreData.map((entry, index) => (
-                  <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />
+        <section className="group" aria-labelledby="genre-heading">
+          <h2 className="group-title" id="genre-heading">ジャンル別の視聴数</h2>
+          <div className="group-card chart-card">
+            {/*
+              【解説】ResponsiveContainer
+              親要素の幅に合わせてグラフを自動リサイズする。
+              Rechartsでグラフを作る時は基本これで囲みます。
+              高さはジャンルの数に合わせて決めています（1本あたり 36px）。
+            */}
+            <ResponsiveContainer width="100%" height={genreData.length * 36 + 8}>
+              <BarChart data={genreData} layout="vertical" margin={{ top: 4, right: 36, bottom: 4, left: 8 }}>
+                <XAxis type="number" hide allowDecimals={false} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={120}
+                  tick={{ fill: theme.text, fontSize: 13 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip {...tooltipProps} formatter={(value) => [`${value}本`, '視聴数']} />
+                <Bar dataKey="value" fill={theme.bar} radius={[0, 4, 4, 0]} barSize={18} name="視聴数">
+                  {/* 棒の右端に本数を表示（色ではなく文字でも値が分かるように） */}
+                  <LabelList dataKey="value" position="right" fill={theme.subText} fontSize={12} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+
+            {/* 読み上げソフト向けに、同じ内容を表でも用意 */}
+            <table className="visually-hidden">
+              <caption>ジャンル別の視聴数</caption>
+              <thead><tr><th>ジャンル</th><th>視聴数</th></tr></thead>
+              <tbody>
+                {genreData.map((g) => (
+                  <tr key={g.name}><td>{g.name}</td><td>{g.value}本</td></tr>
                 ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{
-                  background: '#1C2333',
-                  border: '1px solid #2A3444',
-                  borderRadius: 8,
-                  color: '#F0F2F5'
-                }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       {/* 評価分布 棒グラフ */}
       {ratedMovies.length > 0 && (
-        <div className="chart-section">
-          <h3>⭐ 評価の分布</h3>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={ratingData}>
-              <XAxis
-                dataKey="name"
-                tick={{ fill: '#8B949E', fontSize: 13 }}
-                axisLine={{ stroke: '#2A3444' }}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fill: '#8B949E', fontSize: 12 }}
-                axisLine={false}
-                tickLine={false}
-                allowDecimals={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: '#1C2333',
-                  border: '1px solid #2A3444',
-                  borderRadius: 8,
-                  color: '#F0F2F5'
-                }}
-              />
-              <Bar
-                dataKey="count"
-                fill="#F5C518"
-                radius={[6, 6, 0, 0]}
-                name="作品数"
-              />
-              {/*
-                radius: 棒の上部を角丸にする。
-                [左上, 右上, 右下, 左下] の順。
-              */}
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <section className="group" aria-labelledby="rating-heading">
+          <h2 className="group-title" id="rating-heading">評価の分布</h2>
+          <div className="group-card chart-card">
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={ratingData} margin={{ top: 20, right: 12, bottom: 0, left: 12 }}>
+                <XAxis
+                  dataKey="name"
+                  tick={{ fill: theme.subText, fontSize: 13 }}
+                  axisLine={{ stroke: theme.grid }}
+                  tickLine={false}
+                />
+                <YAxis hide allowDecimals={false} />
+                <Tooltip {...tooltipProps} formatter={(value) => [`${value}本`, '作品数']} />
+                <Bar dataKey="count" fill={theme.bar} radius={[4, 4, 0, 0]} maxBarSize={44} name="作品数">
+                  <LabelList
+                    dataKey="count"
+                    position="top"
+                    fill={theme.subText}
+                    fontSize={12}
+                    formatter={(v: unknown) => (Number(v) > 0 ? String(v) : '')}
+                  />
+                </Bar>
+                {/*
+                  radius: 棒の角を丸くする。
+                  [左上, 右上, 右下, 左下] の順。
+                */}
+              </BarChart>
+            </ResponsiveContainer>
+
+            <table className="visually-hidden">
+              <caption>評価の分布</caption>
+              <thead><tr><th>評価</th><th>作品数</th></tr></thead>
+              <tbody>
+                {ratingData.map((r) => (
+                  <tr key={r.name}><td>{r.name}</td><td>{r.count}本</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </div>
   );

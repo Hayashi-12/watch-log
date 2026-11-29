@@ -34,8 +34,8 @@ describe('MyListPage', () => {
     ]);
     renderPage();
 
-    expect(screen.getByRole('button', { name: /観た（2）/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /観たい（1）/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '観た 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '観たい 1' })).toBeInTheDocument();
   });
 
   it('保存日が新しい順に並べる', () => {
@@ -56,7 +56,8 @@ describe('MyListPage', () => {
     ]);
     renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: /観たい（1）/ }));
+    await userEvent.click(screen.getByRole('button', { name: '観たい 1' }));
+    expect(screen.getByRole('button', { name: '観たい 1' })).toHaveAttribute('aria-pressed', 'true');
 
     expect(screen.getByText('観たい作品')).toBeInTheDocument();
     expect(screen.queryByText('観た作品')).not.toBeInTheDocument();
@@ -143,12 +144,12 @@ describe('MyListPage', () => {
 
     try {
       renderPage();
-      await userEvent.click(screen.getByRole('button', { name: '⬇ 書き出す' }));
+      await userEvent.click(screen.getByRole('button', { name: '記録を書き出す' }));
 
       expect(click).toHaveBeenCalled();
       const blob = createObjectURL.mock.calls[0][0];
       expect(JSON.parse(await blob.text()).items).toHaveLength(3);
-      expect(screen.getByText('✓ 3件の記録を書き出しました')).toBeInTheDocument();
+      expect(screen.getByText('3件の記録を書き出しました')).toBeInTheDocument();
     } finally {
       // テスト用に足したものを消して、元の状態に戻す
       Reflect.deleteProperty(URL, 'createObjectURL');
@@ -158,7 +159,7 @@ describe('MyListPage', () => {
 
   it('記録が無いときは「書き出す」を押せない', () => {
     renderPage();
-    expect(screen.getByRole('button', { name: '⬇ 書き出す' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '記録を書き出す' })).toBeDisabled();
   });
 
   it('バックアップを読み込むと記録が追加・保存され、一覧に表示される', async () => {
@@ -173,7 +174,7 @@ describe('MyListPage', () => {
     );
     await userEvent.upload(screen.getByTestId('backup-file-input'), file);
 
-    expect(await screen.findByText('✓ 読み込みました（追加 1件・上書き 1件）')).toBeInTheDocument();
+    expect(await screen.findByText('読み込みました（追加 1件・上書き 1件）')).toBeInTheDocument();
     expect(screen.getByText('ドラマB')).toBeInTheDocument();
     expect(loadItems()).toHaveLength(2);
     expect(loadItems().find((m) => m.id === 1)?.rating).toBe(1);
@@ -197,7 +198,7 @@ describe('MyListPage', () => {
     const file = new File(['壊れたデータ'], 'broken.json', { type: 'application/json' });
     await userEvent.upload(screen.getByTestId('backup-file-input'), file);
 
-    expect(await screen.findByText('⚠ JSON ファイルとして読み込めませんでした')).toBeInTheDocument();
+    expect(await screen.findByText('JSON ファイルとして読み込めませんでした')).toBeInTheDocument();
     expect(loadItems()).toEqual([]);
   });
 });

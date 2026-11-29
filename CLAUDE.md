@@ -78,6 +78,17 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 - API キーは `.env.local` の `VITE_TMDB_API_KEY`（Git 管理外）。`.env.example` が雛形。ローカルのビルドにも必要。本番は Secrets から渡される。
 - `language=ja-JP` を付けて日本語で取得。`response.ok` を確認し、エラー時は throw する。
 
+## デザイン（iOS 風 UI）
+
+- 色・角丸・影・イージングは `src/App.css` の `:root` のデザイントークン（`--bg` `--surface` `--label` `--label-2` `--tint` `--accent` など）を使う。色を直接書かない。ダークモードは `@media (prefers-color-scheme: dark)` でトークンを上書きしている。
+- 新しい色を足すときは、ライト／ダーク両方で背景とのコントラスト比を確認する（本文 4.5:1、アイコン・グラフ 3:1 以上）。
+- アイコンは `lucide-react` を使い、絵文字は使わない。装飾アイコンには `aria-hidden="true"`、アイコンだけのボタンには `aria-label` を付ける。
+- 共通部品は `src/components/ui/`（PageHeader / EmptyState / Toast / Spinner）。ページは `<div className="page">` で囲む。
+- 押せる要素は最低 44px の高さ。押した反応は `.pressable`（scale 0.97）。アニメーションは transform / opacity のみで 300ms 前後、`prefers-reduced-motion` で無効化される。
+- 選択状態は `aria-pressed`（トグル）や `role="radio"` + `aria-checked`（星評価）で表し、CSS もその属性で見た目を切り替える。
+- グラフ（Recharts）は SVG 属性で色を指定するため CSS 変数が使えない。`useColorScheme()` で `StatsPage` の `CHART_THEME` を切り替える。
+- スマホ幅（700px 以下）では上部ナビを隠して下部タブバー（`.tab-bar`）を表示する。
+
 ## コーディング規約
 
 - 各ファイル先頭とコード中に、学習用の日本語「【解説】」コメントがある。既存のスタイルに合わせ、コメントは日本語で書く。

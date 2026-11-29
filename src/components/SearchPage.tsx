@@ -8,11 +8,14 @@
 // ============================================
 
 import { useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Search, X, Film, Star, SearchX, Popcorn } from 'lucide-react';
 import { searchMulti, IMG_URL } from '../api/tmdb';
 import type { TitleSearchResult } from '../api/tmdb';
 // ↑ TMDB との通信は api/tmdb.ts にまとめてある
+import PageHeader from './ui/PageHeader';
+import EmptyState from './ui/EmptyState';
 
 // ------------------------------------------
 // 【解説】props の受け取り方
@@ -32,12 +35,21 @@ interface SearchPageProps {
   setSearched: (searched: boolean) => void;
 }
 
+// 読み込み中に表示する「形だけのカード」の数
+const SKELETON_COUNT = 10;
+
 function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched }: SearchPageProps) {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // 検索を実行する関数
-  async function handleSearch() {
+  // ------------------------------------------
+  // 【解説】<form> の onSubmit
+  // 検索欄を <form> で囲むと、Enter キーやスマホキーボードの「検索」ボタンで
+  // 自動的に onSubmit が呼ばれます。
+  // e.preventDefault() でページの再読み込み（フォームの標準動作）を止めます。
+  // ------------------------------------------
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     if (!query.trim()) return;
 
     setLoading(true);
@@ -54,93 +66,106 @@ function SearchPage({ query, setQuery, movies, setMovies, searched, setSearched 
     setLoading(false);
   }
 
-  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      handleSearch();
-    }
+  function handleClear() {
+    setQuery('');
+    setMovies([]);
+    setSearched(false);
   }
 
   return (
-    <div className="fade-in">
-      <div className="page-header">
-        <h1>🔍 作品を検索</h1>
-        <p>映画やドラマのタイトルを入力して検索</p>
-      </div>
+    <div className="page">
+      <PageHeader title="検索" subtitle="映画やドラマのタイトルで探す" />
 
-      <div className="search-bar">
-        <input
-          className="search-input"
-          type="text"
-          placeholder="映画・ドラマ名を入力..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <button className="search-btn" onClick={handleSearch}>
+      <form className="search-form" role="search" onSubmit={handleSubmit}>
+        <div className="search-field">
+          <Search className="search-field-icon" size={18} aria-hidden="true" />
+          <input
+            className="search-input"
+            type="search"
+            enterKeyHint="search"
+            aria-label="作品名"
+            placeholder="映画・ドラマ名"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button type="button" className="search-clear" onClick={handleClear} aria-label="入力を消去">
+              <X size={16} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <button type="submit" className="btn btn-filled pressable">
           検索
         </button>
-      </div>
+      </form>
 
+      {/* 読み込み中：ポスターの形だけ先に表示（スケルトン） */}
       {loading && (
-        <div className="loading">
-          <div className="loading-spinner"></div>
-          <p>検索中...</p>
-        </div>
+        <ul className="poster-grid" aria-label="検索中" aria-busy="true">
+          {Array.from({ length: SKELETON_COUNT }, (_, i) => (
+            <li key={i} aria-hidden="true">
+              <div className="poster skeleton" />
+              <div className="skeleton skeleton-line" style={{ width: '80%' }} />
+              <div className="skeleton skeleton-line" style={{ width: '40%' }} />
+            </li>
+          ))}
+        </ul>
       )}
 
       {!loading && searched && movies.length === 0 && (
-        <div className="empty-state">
-          <div className="empty-state-icon">🎥</div>
-          <h3>作品が見つかりませんでした</h3>
-          <p>別のキーワードで試してみてください</p>
-        </div>
+        <EmptyState
+          icon={<SearchX size={30} />}
+          title="作品が見つかりませんでした"
+          message="別のキーワードで試してみてください"
+        />
       )}
 
       {!loading && movies.length > 0 && (
-        <div className="movie-grid">
-          {movies.map((movie) => (
-            <div
-              key={`${movie.media_type}-${movie.id}`}
-              className="movie-card"
-              onClick={() => navigate(`/detail/${movie.media_type}/${movie.id}`)}
-            >
-              {movie.poster_path ? (
-                <img
-                  className="movie-card-poster"
-                  src={`${IMG_URL}${movie.poster_path}`}
-                  alt={movie.title || movie.name}
-                />
-              ) : (
-                <div className="movie-card-poster" style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '32px', background: 'var(--bg-secondary)'
-                }}>
-                  🎬
-                </div>
-              )}
-              <div className="movie-card-info">
-                <div className="movie-card-title">{movie.title || movie.name}</div>
-                <div className="movie-card-year">
-                  {(movie.release_date || movie.first_air_date || '').substring(0, 4) || '---'}
-                  {movie.media_type === 'tv' && ' (TV)'}
-                </div>
-                {movie.vote_average !== undefined && movie.vote_average > 0 && (
-                  <div className="movie-card-rating">
-                    ★ {movie.vote_average.toFixed(1)}
+        <ul className="poster-grid" aria-label="検索結果">
+          {movies.map((movie) => {
+            const title = movie.title || movie.name || '';
+            const year = (movie.release_date || movie.first_air_date || '').substring(0, 4);
+            return (
+              <li key={`${movie.media_type}-${movie.id}`}>
+                <button
+                  className="poster-card"
+                  onClick={() => navigate(`/detail/${movie.media_type}/${movie.id}`)}
+                >
+                  <div className="poster">
+                    {movie.media_type === 'tv' && <span className="poster-badge">ドラマ</span>}
+                    {movie.poster_path ? (
+                      <img src={`${IMG_URL}${movie.poster_path}`} alt="" loading="lazy" />
+                    ) : (
+                      <Film size={32} aria-hidden="true" />
+                    )}
                   </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+                  <div className="poster-title">{title}</div>
+                  <div className="poster-meta">
+                    <span>{year || '----'}</span>
+                    {movie.vote_average !== undefined && movie.vote_average > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <Star className="star-icon" size={11} fill="currentColor" aria-hidden="true" />
+                        <span aria-label={`TMDB 評価 ${movie.vote_average.toFixed(1)}`}>
+                          {movie.vote_average.toFixed(1)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {!loading && !searched && (
-        <div className="empty-state">
-          <div className="empty-state-icon">🍿</div>
-          <h3>映画やドラマを検索してみよう</h3>
-          <p>タイトルを入力してください（Netflix作品もOK）</p>
-        </div>
+        <EmptyState
+          icon={<Popcorn size={30} />}
+          title="映画やドラマを探してみよう"
+          message="タイトルを入力して検索してください。Netflix などの配信作品も見つかります。"
+        />
       )}
     </div>
   );

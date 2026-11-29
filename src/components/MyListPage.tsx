@@ -13,8 +13,12 @@ import { IMG_URL_SMALL as IMG_URL } from '../api/tmdb';
 import { loadItems, saveItems } from '../utils/storage';
 import { SORT_OPTIONS, TYPE_OPTIONS, sortItems, filterItems, collectTags } from '../utils/listOptions';
 import type { SortKey, MediaTypeFilter } from '../utils/listOptions';
+import { Star, ArrowUpDown, ChevronRight, Film, Eye, Bookmark, ListFilter } from 'lucide-react';
 import BackupSection from './BackupSection';
-import type { MessageType } from './BackupSection';
+import PageHeader from './ui/PageHeader';
+import EmptyState from './ui/EmptyState';
+import Toast from './ui/Toast';
+import type { ToastType } from './ui/Toast';
 import type { WatchItem, WatchStatus } from '../types';
 
 function MyListPage() {
@@ -22,7 +26,7 @@ function MyListPage() {
   const [sortKey, setSortKey] = useState<SortKey>('savedAt'); // 並び替え
   const [mediaType, setMediaType] = useState<MediaTypeFilter>('all'); // 種類の絞り込み
   const [tagFilter, setTagFilter] = useState<string | null>(null); // タグの絞り込み（null = なし）
-  const [toast, setToast] = useState<{ text: string; type: MessageType } | null>(null);
+  const [toast, setToast] = useState<{ text: string; type: ToastType } | null>(null);
   const navigate = useNavigate();
 
   // ------------------------------------------
@@ -70,37 +74,55 @@ function MyListPage() {
   }
 
   // トースト通知（3秒後に自動で消える）
-  function showMessage(text: string, type: MessageType = 'success') {
+  function showMessage(text: string, type: ToastType = 'success') {
     setToast({ text, type });
     setTimeout(() => setToast(null), 3000);
   }
 
-  // 星を文字列で生成
-  function starsText(rating: number) {
-    if (!rating) return '';
-    return '★'.repeat(rating) + '☆'.repeat(5 - rating);
+  // 「2024 · ドラマ · コメディ」のような補足情報
+  // 種類（映画／ドラマ）と同じ名前のジャンルは重ねて表示しない
+  function metaText(movie: WatchItem) {
+    const typeLabel = (movie.media_type || 'movie') === 'tv' ? 'ドラマ' : '映画';
+    const genres = (movie.genres || []).filter((g) => g !== typeLabel).slice(0, 2);
+    return [movie.release_date?.substring(0, 4), typeLabel, ...genres].filter(Boolean).join(' · ');
+  }
+
+  // 星を5つ並べて表示（塗りつぶし = 評価の数）
+  function renderStars(rating: number) {
+    return (
+      <div className="list-stars" role="img" aria-label={`評価 ${rating} / 5`}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <Star
+            key={i}
+            size={13}
+            className={i <= rating ? '' : 'off'}
+            fill={i <= rating ? 'currentColor' : 'none'}
+            aria-hidden="true"
+          />
+        ))}
+      </div>
+    );
   }
 
   return (
-    <div className="fade-in">
-      <div className="page-header">
-        <h1>📋 マイリスト</h1>
-        <p>あなたの視聴記録</p>
-      </div>
+    <div className="page">
+      <PageHeader title="マイリスト" subtitle="あなたの視聴記録" />
 
-      {/* タブ切り替え */}
-      <div className="tabs">
+      {/* タブ切り替え（iOS のセグメントコントロール） */}
+      <div className="segmented large" role="group" aria-label="記録の種類">
         <button
-          className={`tab-btn ${tab === 'watched' ? 'active' : ''}`}
+          className="segmented-btn"
+          aria-pressed={tab === 'watched'}
           onClick={() => changeTab('watched')}
         >
-          👁 観た（{watchedCount}）
+          観た <span className="segmented-count">{watchedCount}</span>
         </button>
         <button
-          className={`tab-btn ${tab === 'watchlist' ? 'active' : ''}`}
+          className="segmented-btn"
+          aria-pressed={tab === 'watchlist'}
           onClick={() => changeTab('watchlist')}
         >
-          + 観たい（{watchlistCount}）
+          観たい <span className="segmented-count">{watchlistCount}</span>
         </button>
       </div>
 
@@ -112,7 +134,7 @@ function MyListPage() {
               {TYPE_OPTIONS.map((option) => (
                 <button
                   key={option.value}
-                  className={`segmented-btn ${mediaType === option.value ? 'active' : ''}`}
+                  className="segmented-btn"
                   aria-pressed={mediaType === option.value}
                   onClick={() => setMediaType(option.value)}
                 >
@@ -122,7 +144,8 @@ function MyListPage() {
             </div>
 
             <label className="sort-select">
-              <span>並び替え</span>
+              <ArrowUpDown size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span className="visually-hidden">並び替え</span>
               <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
                 {/* ↑ as SortKey: option の value は SORT_OPTIONS から作っているので SortKey だと分かっている */}
                 {SORT_OPTIONS.map((option) => (
@@ -136,11 +159,11 @@ function MyListPage() {
 
           {/* タグで絞り込み（もう一度押すと解除） */}
           {tags.length > 0 && (
-            <div className="tag-filter" role="group" aria-label="タグで絞り込み">
+            <div className="chip-row" role="group" aria-label="タグで絞り込み">
               {tags.map((tag) => (
                 <button
                   key={tag}
-                  className={`tag-filter-btn ${tagFilter === tag ? 'active' : ''}`}
+                  className="chip pressable"
                   aria-pressed={tagFilter === tag}
                   onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
                 >
@@ -151,9 +174,9 @@ function MyListPage() {
           )}
 
           {isFiltered && (
-            <div className="list-result">
+            <div className="list-result" role="status">
               {movies.length}件 / {tabItems.length}件
-              <button className="btn-link" onClick={resetFilters}>
+              <button className="btn-plain" onClick={resetFilters}>
                 絞り込みを解除
               </button>
             </div>
@@ -163,85 +186,71 @@ function MyListPage() {
 
       {/* 一覧 */}
       {tabItems.length > 0 && movies.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-icon">🔎</div>
-          <h3>条件に合う作品がありません</h3>
-          <p>
-            <button className="btn-link" onClick={resetFilters}>
+        <EmptyState
+          icon={<ListFilter size={30} />}
+          title="条件に合う作品がありません"
+          action={
+            <button className="btn btn-tinted pressable" onClick={resetFilters}>
               絞り込みを解除
             </button>
-          </p>
-        </div>
+          }
+        />
       ) : movies.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-icon">
-            {tab === 'watched' ? '🎬' : '📝'}
-          </div>
-          <h3>
-            {tab === 'watched'
-              ? 'まだ記録がありません'
-              : 'まだ作品がありません'}
-          </h3>
-          <p>
-            {tab === 'watched'
+        <EmptyState
+          icon={tab === 'watched' ? <Eye size={30} /> : <Bookmark size={30} />}
+          title={tab === 'watched' ? 'まだ記録がありません' : 'まだ作品がありません'}
+          message={
+            tab === 'watched'
               ? '検索から作品を探して「観た」を記録しよう'
-              : '検索から気になる作品を「観たい」に追加しよう'}
-          </p>
-        </div>
+              : '検索から気になる作品を「観たい」に追加しよう'
+          }
+          action={
+            <button className="btn btn-filled pressable" onClick={() => navigate('/')}>
+              作品を探す
+            </button>
+          }
+        />
       ) : (
-        <div>
+        <ul className="inset-list">
           {movies.map((movie) => (
-            <div
-              key={`${movie.media_type || 'movie'}-${movie.id}`}
-              className="mylist-card"
-              onClick={() => navigate(`/detail/${movie.media_type || 'movie'}/${movie.id}`)}
-            >
-              {movie.poster_path ? (
-                <img
-                  className="mylist-poster"
-                  src={`${IMG_URL}${movie.poster_path}`}
-                  alt={movie.title}
-                />
-              ) : (
-                <div className="mylist-poster" style={{
-                  background: 'var(--bg-secondary)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 24, borderRadius: 8
-                }}>
-                  🎬
-                </div>
-              )}
-              <div className="mylist-info">
-                <div className="mylist-title">{movie.title}</div>
-                <div className="mylist-meta">
-                  {movie.release_date ? movie.release_date.substring(0, 4) : ''}
-                  {movie.genres && movie.genres.length > 0 && (
-                    <> · {movie.genres.slice(0, 2).join(', ')}</>
+            <li key={`${movie.media_type || 'movie'}-${movie.id}`}>
+              <button
+                className="list-row"
+                onClick={() => navigate(`/detail/${movie.media_type || 'movie'}/${movie.id}`)}
+              >
+                <div className="list-thumb">
+                  {movie.poster_path ? (
+                    <img src={`${IMG_URL}${movie.poster_path}`} alt="" loading="lazy" />
+                  ) : (
+                    <Film size={20} aria-hidden="true" />
                   )}
                 </div>
-                {movie.rating > 0 && (
-                  <div className="mylist-stars">{starsText(movie.rating)}</div>
-                )}
-                {movie.review && (
-                  <div className="mylist-review">{movie.review}</div>
-                )}
-                {movie.tags && movie.tags.length > 0 && (
-                  <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
-                    {movie.tags.map((tag) => (
-                      <span key={tag} className="tag">{tag}</span>
-                    ))}
+                <div className="list-body">
+                  <div className="list-title">{movie.title}</div>
+                  <div className="list-meta">
+                    {metaText(movie)}
                   </div>
-                )}
-              </div>
-            </div>
+                  {movie.rating > 0 && renderStars(movie.rating)}
+                  {movie.review && <div className="list-review">{movie.review}</div>}
+                  {movie.tags && movie.tags.length > 0 && (
+                    <div className="list-tags">
+                      {movie.tags.map((tag) => (
+                        <span key={tag} className="tag">#{tag}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <ChevronRight className="list-chevron" size={18} aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       <BackupSection items={allItems} onImport={handleImport} onMessage={showMessage} />
 
       {/* トースト通知 */}
-      {toast && <div className={`toast ${toast.type === 'error' ? 'toast-error' : ''}`}>{toast.text}</div>}
+      {toast && <Toast message={toast.text} type={toast.type} />}
     </div>
   );
 }
