@@ -49,6 +49,9 @@ export interface SearchResult {
   media_type: MediaType | 'person';
   title?: string; // 映画のタイトル
   name?: string; // ドラマのタイトル
+  original_title?: string; // 映画の原題（英語など）
+  original_name?: string; // ドラマの原題
+  popularity?: number; // TMDB の人気度
   poster_path?: string | null;
   release_date?: string; // 映画の公開日
   first_air_date?: string; // ドラマの放送開始日

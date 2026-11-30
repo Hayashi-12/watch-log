@@ -42,9 +42,10 @@ src/
 ├── utils/
 │   ├── storage.ts           # LocalStorage の読み書き・作品の照合（loadItems / saveItems / isSameItem / findSavedItem）
 │   ├── listOptions.ts       # マイリストの並び替え・絞り込み（sortItems / filterItems / collectTags）
+│   ├── searchText.ts        # 検索の表記ゆれ対策（正規化・言い換え・近さの計算）
 │   └── backup.ts            # バックアップ JSON の作成・検証・統合（createBackup / parseBackup / mergeItems）
 └── components/
-    ├── SearchPage.tsx       # TMDB /search/multi で検索（movie と tv のみ表示）
+    ├── SearchPage.tsx       # 検索。入力中の候補（combobox、デバウンス 250ms）と結果のグリッド
     ├── DetailPage.tsx       # /{type}/{id} で詳細取得。観た/観たい・星評価・感想・タグの保存
     ├── MyListPage.tsx       # 「観た」「観たい」タブ。並び替え・種類/タグでの絞り込み
     ├── BackupSection.tsx    # マイリスト下部のバックアップ（書き出し・読み込み）
@@ -74,7 +75,9 @@ GitHub Pages で直接URLを開いたときのために、ビルド後に `dist/
 
 ## 外部API
 
-- TMDB v3。通信はすべて `src/api/tmdb.ts` に集約（`searchMulti` / `fetchDetail` / `IMG_URL` / `IMG_URL_SMALL`）。ページから直接 fetch しない。
+- TMDB v3。通信はすべて `src/api/tmdb.ts` に集約（`searchTitles` / `searchMulti` / `fetchDetail` / `IMG_URL*`）。ページから直接 fetch しない。
+- 画面からの検索は `searchTitles` を使う（表記ゆれ対応・キャッシュあり）。`searchMulti` は TMDB への1回の問い合わせ。
+- TMDB の検索は区切り（・）が完全一致しないとヒットせず、ひらがな（読みがな）にも対応していない。そのため `src/utils/searchText.ts` で入力を言い換えて複数回検索し、`rankByRelevance` で近い順 → 人気順に並べている。ひらがなから漢字タイトル（なみだのじょおう → 涙の女王）は TMDB にデータが無く対応不可。
 - API キーは `.env.local` の `VITE_TMDB_API_KEY`（Git 管理外）。`.env.example` が雛形。ローカルのビルドにも必要。本番は Secrets から渡される。
 - `language=ja-JP` を付けて日本語で取得。`response.ok` を確認し、エラー時は throw する。
 

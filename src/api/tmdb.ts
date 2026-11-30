@@ -20,6 +20,7 @@
 // ============================================
 
 import type { MediaType, SearchResult, TitleDetail } from '../types';
+import { primaryQueries, fallbackQueries, rankByRelevance, relevanceScore, cleanQuery, STRONG_MATCH } from '../utils/searchText';
 // ↑ import type: 型だけを読み込む書き方（実行時のコードには含まれない）
 
 const BASE_URL = 'https://api.themoviedb.org/3';
@@ -80,6 +81,71 @@ export async function searchMulti(keyword: string): Promise<TitleSearchResult[]>
     // この条件が true なら item は TitleSearchResult だと TypeScript に伝える
     (item): item is TitleSearchResult => item.media_type === 'movie' || item.media_type === 'tv'
   );
+}
+
+// ------------------------------------------
+// 【解説】表記ゆれに強い検索（searchTitles）
+//
+// 1. まず入力をいくつかの書き方に言い換えて、同時に検索する（Promise.all）
+//    例:「イカ・ゲーム」→「イカ・ゲーム」「イカゲーム」「イカ ゲーム」
+// 2. 近い作品が見つからない・件数が少ないときは、区切り方を変えたり
+//    前半だけで探したりして、もう一度検索する
+//    例:「ストレンジャーシングス」→「ストレンジャー シングス」
+// 3. 集まった結果から重複を除き、入力に近い順に並べる
+//
+// 同じキーワードを何度も検索しないよう、結果を Map に覚えておきます（キャッシュ）。
+// 入力しながら候補を出すときに、通信回数を減らせます。
+// ------------------------------------------
+const MIN_RESULTS_BEFORE_FALLBACK = 5;
+const CACHE_LIMIT = 50;
+const cache = new Map<string, Promise<TitleSearchResult[]>>();
+
+async function searchVariants(queries: string[]): Promise<TitleSearchResult[]> {
+  const lists = await Promise.all(queries.map((q) => searchMulti(q)));
+  return lists.flat();
+}
+
+function uniqueById(items: TitleSearchResult[]): TitleSearchResult[] {
+  const seen = new Map<string, TitleSearchResult>();
+  items.forEach((item) => {
+    const id = `${item.media_type}-${item.id}`;
+    if (!seen.has(id)) seen.set(id, item);
+  });
+  return [...seen.values()];
+}
+
+async function runFlexibleSearch(keyword: string): Promise<TitleSearchResult[]> {
+  let results = uniqueById(await searchVariants(primaryQueries(keyword)));
+
+  const hasStrongMatch = results.some((item) => relevanceScore(keyword, item) >= STRONG_MATCH);
+  if (!hasStrongMatch || results.length < MIN_RESULTS_BEFORE_FALLBACK) {
+    const extra = await searchVariants(fallbackQueries(keyword));
+    results = uniqueById([...results, ...extra]);
+  }
+
+  return rankByRelevance(keyword, results);
+}
+
+export function searchTitles(keyword: string): Promise<TitleSearchResult[]> {
+  const key = cleanQuery(keyword);
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const promise = runFlexibleSearch(key);
+  cache.set(key, promise);
+  // 失敗した検索は覚えておかない（次回また試せるように）
+  promise.catch(() => cache.delete(key));
+  // 古いものから捨てて、覚えておく数を制限する
+  if (cache.size > CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  return promise;
+}
+
+// テスト用：キャッシュを空にする
+export function clearSearchCache(): void {
+  cache.clear();
 }
 
 // 作品の詳細を取得（type: 'movie' または 'tv'）
